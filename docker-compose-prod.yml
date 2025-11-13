@@ -29,14 +29,14 @@ services:
       DB_USER: ${POSTGRES_USER_PROD}
       DB_PASSWORD: ${POSTGRES_PASSWORD_PROD}
       DB_NAME: ${POSTGRES_DB_PROD}
-      APP_URL: https://eventhub.example.com
+      APP_URL: https://eventhub.academy.alenia.io
       JWT_SECRET: ${JWT_SECRET_PROD}
       BACKEND_URL: http://backend:5002
     networks:
       - app-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.eventhub_api.rule=Host(`eventhub-api.example.com`)"
+      - "traefik.http.routers.eventhub_api.rule=Host(`eventhub-api.academy.alenia.io`)"
       - "traefik.http.routers.eventhub_api.entrypoints=websecure"
       - "traefik.http.routers.eventhub_api.tls.certresolver=myresolver"
       - "traefik.http.routers.eventhub_api.service=svc_eventhub_api"
@@ -56,7 +56,7 @@ services:
       - app-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.eventhub.rule=Host(`eventhub.example.com`)"
+      - "traefik.http.routers.eventhub.rule=Host(`eventhub.academy.alenia.io`)"
       - "traefik.http.routers.eventhub.entrypoints=websecure"
       - "traefik.http.routers.eventhub.tls.certresolver=myresolver"
       - "traefik.http.routers.eventhub.service=svc_eventhub"
