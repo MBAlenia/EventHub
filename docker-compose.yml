@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  eventhub-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    restart: always
+    depends_on:
+      - eventhub-backend
+    environment:
+      - REACT_APP_API_BASE_URL=http://localhost/api
+
+  eventhub-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "5002:5002"
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - PORT=5002
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=eventhub
+      - DB_USER=eventhub_user
+      - DB_PASSWORD=eventhub_password
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  postgres:
+    image: postgres:14
+    ports:
+      - "5432:5432"
+    restart: always
+    environment:
+      - POSTGRES_DB=eventhub
+      - POSTGRES_USER=eventhub_user
+      - POSTGRES_PASSWORD=eventhub_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    ports:
+      - "5050:80"
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@example.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  postgres_data:
+  pgadmin_data:

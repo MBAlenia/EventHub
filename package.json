@@ -1,0 +1,50 @@
+{
+  "name": "eventhub-test",
+  "version": "1.0.0",
+  "description": "Test environment for EventHub application",
+  "main": "index.js",
+  "scripts": {
+    "start": "concurrently \"npm run start:frontend\" \"npm run start:backend\"",
+    "start:frontend": "npx serve .",
+    "start:backend": "cd backend && npm start",
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "react-scripts start",
+    "dev:backend": "cd backend && npm run dev",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  },
+  "keywords": [
+    "eventhub",
+    "events",
+    "management"
+  ],
+  "author": "EventHub Team",
+  "license": "MIT",
+  "devDependencies": {
+    "autoprefixer": "^10.4.22",
+    "concurrently": "^8.2.0",
+    "postcss": "^8.5.6",
+    "react-scripts": "5.0.1",
+    "serve": "^14.2.0",
+    "tailwindcss": "^3.4.18"
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "sqlite3": "^5.1.7",
+    "web-vitals": "^5.1.0"
+  }
+}
