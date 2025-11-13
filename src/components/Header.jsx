@@ -51,7 +51,7 @@ const Header = ({
             </div>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">EventHub</h1>
-              <p className="text-xs text-gray-500">Plateforme d'événements</p>
+              <p className="text-xs text-gray-500">Plateforme d'événements v2.0.0</p>
             </div>
           </div>
           
