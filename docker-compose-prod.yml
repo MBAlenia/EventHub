@@ -13,6 +13,8 @@ services:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - app-network
+    ports:
+      - "5432:5432"
 
   backend:
     build:
@@ -62,9 +64,31 @@ services:
       - "traefik.http.routers.eventhub.service=svc_eventhub"
       - "traefik.http.services.svc_eventhub.loadbalancer.server.port=80"
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: eventhub-pgadmin
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@eventhub.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:-admin}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - app-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.eventhub_pgadmin.rule=Host(`pgadmin.eventhub.academy.alenia.io`)"
+      - "traefik.http.routers.eventhub_pgadmin.entrypoints=websecure"
+      - "traefik.http.routers.eventhub_pgadmin.tls.certresolver=myresolver"
+      - "traefik.http.routers.eventhub_pgadmin.service=svc_eventhub_pgadmin"
+      - "traefik.http.services.svc_eventhub_pgadmin.loadbalancer.server.port=80"
+
 networks:
   app-network:
     driver: bridge
 
 volumes:
   postgres_data:
+  pgadmin_data:

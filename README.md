@@ -1,70 +1,113 @@
-# Getting Started with Create React App
+# EventHub - Enterprise Event Management Platform
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+EventHub is a comprehensive platform for managing corporate events, proposals, and team activities.
 
-## Available Scripts
+## Features
 
-In the project directory, you can run:
+- Event creation and management
+- Proposal submission and voting
+- User authentication and profiles
+- Team collaboration tools
+- Analytics and reporting
 
-### `npm start`
+## Prerequisites
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- Docker and Docker Compose
+- Node.js (for development)
+- PostgreSQL client tools (psql)
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Quick Start with Docker
 
-### `npm test`
+### Development Setup
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+1. Clone the repository
+2. Run `docker-compose up --build` to start all services
+3. Access the application at `http://localhost:3000`
+4. Backend API is available at `http://localhost:5002`
+5. PostgreSQL database is available at `localhost:5432`
+6. pgAdmin is available at `http://localhost:5050`
 
-### `npm run build`
+### Production Setup
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+1. Ensure environment variables are set in `.env.prod`
+2. Run `docker-compose -f docker-compose-prod.yml up -d` to start services
+3. Access the application at your configured domain
+4. PostgreSQL database is available at `localhost:5432`
+5. pgAdmin is available at your configured subdomain
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Database Management
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### Populate Sample Data
 
-### `npm run eject`
+Run the sample data population script:
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```bash
+# On Unix/Linux/MacOS
+./run-populate-data.sh
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+# On Windows
+run-populate-data.bat
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+### Update Database with SQL Script
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+We've provided SQL scripts to update the database with all sample data:
 
-## Learn More
+- `update-database.sql` - Contains all sample data
+- `run-update-database.sh` - Shell script to execute the SQL file
+- `run-update-database.bat` - Windows batch script to execute the SQL file
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+To run the update:
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```bash
+# On Unix/Linux/MacOS
+./run-update-database.sh
 
-### Code Splitting
+# On Windows
+run-update-database.bat
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+## Services Overview
 
-### Analyzing the Bundle Size
+### Development (`docker-compose.yml`)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+- **Frontend**: React application on port 3000
+- **Backend**: Express.js API on port 5002
+- **PostgreSQL**: Database on port 5432
+- **pgAdmin**: Database administration on port 5050
 
-### Making a Progressive Web App
+### Production (`docker-compose-prod.yml`)
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+- **Frontend**: React application (built for production)
+- **Backend**: Express.js API with production settings
+- **PostgreSQL**: Database with persistent storage
+- **pgAdmin**: Remote database administration with Traefik routing
 
-### Advanced Configuration
+## Environment Variables
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+Copy `.env.example` to `.env` for development or `.env.prod` for production and adjust values as needed.
 
-### Deployment
+## Accessing pgAdmin Remotely
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+In the production setup, pgAdmin is now accessible remotely through Traefik routing. The default credentials are:
 
-### `npm run build` fails to minify
+- Email: admin@eventhub.com
+- Password: admin
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+These can be customized through environment variables:
+
+- `PGADMIN_DEFAULT_EMAIL`
+- `PGADMIN_DEFAULT_PASSWORD`
+
+## Troubleshooting
+
+If you encounter issues:
+
+1. Ensure all Docker containers are running: `docker-compose ps`
+2. Check logs: `docker-compose logs [service-name]`
+3. Restart services: `docker-compose down && docker-compose up --build`
+
+For production issues:
+
+1. Check production logs: `docker-compose -f docker-compose-prod.yml logs`
+2. Restart production services: `docker-compose -f docker-compose-prod.yml down && docker-compose -f docker-compose-prod.yml up -d`
