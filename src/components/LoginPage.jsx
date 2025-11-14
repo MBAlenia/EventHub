@@ -86,6 +86,7 @@ const LoginPage = ({ onLoginSuccess }) => {
                     className="block w-full pl-10 pr-3 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="votre@email.com"
                     required
+                    autoComplete="email"
                   />
                 </div>
               </div>
@@ -103,6 +104,7 @@ const LoginPage = ({ onLoginSuccess }) => {
                     className="block w-full pl-10 pr-10 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="••••••••"
                     required
+                    autoComplete="current-password"
                   />
                   <button
                     type="button"
