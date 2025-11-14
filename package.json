@@ -12,7 +12,8 @@
     "dev:backend": "cd backend && npm run dev",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "populate": "node populate-sample-data.js"
   },
   "keywords": [
     "eventhub",
