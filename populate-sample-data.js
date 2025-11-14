@@ -4,8 +4,8 @@ require('dotenv').config();
 
 // Database configuration
 const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5432,
+  host: 'localhost',
+  port: 5432,
   database: process.env.POSTGRES_DB_PROD || process.env.DB_NAME || 'eventhub',
   user: process.env.POSTGRES_USER_PROD || process.env.DB_USER || 'eventhub_user',
   password: process.env.POSTGRES_PASSWORD_PROD || process.env.DB_PASSWORD || 'eventhub_password',
