@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './App.css';
-import EventHub from './components/EventHub';
+import EventHubContainer from './components/EventHubContainer';
 import LoginPage from './components/LoginPage';
 import { authAPI } from './api';
 
@@ -61,7 +61,7 @@ function App() {
   // Show main app if user is authenticated
   return (
     <div className="App">
-      <EventHub onLogout={handleLogout} />
+      <EventHubContainer onLogout={handleLogout} />
     </div>
   );
 }

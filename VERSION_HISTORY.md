@@ -1,87 +1,74 @@
-# EventHub - Version History
+# EventHub Version History
 
-This document tracks the versioning for each implementation step.
+## v1.3.1 (Current Version)
+**Release Date:** November 18, 2025
 
-## Version 1.0.0 - Initial Release
-- Base application with authentication and core features
+### Features Implemented:
+- Windows SSO Authentication Implementation
+  - Added Windows SSO login button to LoginPage.jsx
+  - Implemented SSO login endpoint in backend
+  - Replaced Google/Apple login options with Windows SSO
 
-## Version 1.1.0 - Profile Editing Feature
-- Added user profile viewing and editing functionality
-- Implemented ProfileEditModal component
-- Added PUT endpoint for updating user profiles
-- Integrated form validation and error handling
+- Backend Code Modularization
+  - Split monolithic server.js into separate route modules:
+    - users.js
+    - events.js
+    - proposals.js
+    - notifications.js
+    - analytics.js
+    - gamification.js
+    - eventRegistrations.js
+    - general.js
+  - Created specialized modules:
+    - socket.js for real-time notifications
+    - database.js for database initialization and sample data
+  - Implemented dependency injection pattern for all route modules
 
-## Version 1.2.0 - Event Creation Form Validation
-- Added comprehensive validation to CreateEventModal
-- Implemented client-side and server-side validation
-- Added meaningful error messages for event creation
-- Improved user experience for event creation flow
+- Gamification System Fixes
+  - Fixed leaderboard API endpoint routing conflict
+  - Reordered gamification routes to prevent parameter conflicts
+  - Verified gamification data initialization
 
-## Version 1.3.0 - Proposal Editing/Deletion
-- Added PUT endpoint for updating proposals
-- Added DELETE endpoint for deleting proposals
-- Created ProposalEditModal component
-- Implemented proposal deletion functionality
-- Added proper authorization checks
+### Bug Fixes:
+- Fixed gamification leaderboard API 500 error
+- Resolved route parameter conflicts in gamification module
+- Fixed database connection configuration for Docker environment
 
-## Version 1.4.0 - Notification System Enhancement
-- Added WebSocket support for real-time notifications
-- Implemented mark as read/unread functionality
-- Added notification filtering capabilities
-- Created notification preferences panel
+### Technical Improvements:
+- Improved code maintainability through modularization
+- Enhanced error handling and logging
+- Better separation of concerns in backend architecture
+- Docker environment configuration optimization
 
-## Version 1.5.0 - Admin User Management
-- Added user creation functionality
-- Implemented user editing functionality
-- Added user deletion functionality
-- Created role assignment interface
-- Added bulk user operations
-- Implemented comprehensive admin user management features
+## v1.2.0
+**Release Date:** November 17, 2025
 
-## Version 1.6.0 - Password Reset Functionality
-- Implemented password reset request system
-- Added email verification for password reset
-- Created password reset form with validation
-- Added security measures for password reset
+### Features Implemented:
+- Complete Event Management System
+- Proposal Voting System
+- User Role Management
+- Analytics Dashboard
+- Notification System
+- Profile Management
+- Calendar View Enhancements
+- Admin Management Features
 
-## Version 1.7.0 - Analytics Dashboard Enhancement
-- Added advanced data visualization (charts, graphs)
-- Implemented custom report generation
-- Added export functionality (PDF, CSV)
-- Added real-time analytics updates
+### Bug Fixes:
+- Fixed PostgreSQL numeric field handling
+- Resolved API endpoint issues
+- Fixed form validation and error handling
 
-## Version 1.8.0 - Calendar Integration Features
-- Added calendar export (iCal, Google Calendar)
-- Implemented recurring event support
-- Added calendar sharing options
-- Enhanced event reminder system
+## v1.1.0
+**Release Date:** November 16, 2025
 
-## Version 1.9.0 - Mobile Responsiveness Improvements
-- Added Progressive Web App (PWA) support
-- Implemented offline functionality
-- Enhanced touch-friendly controls
-- Added mobile-specific optimizations
+### Features Implemented:
+- Initial application structure
+- Basic authentication system
+- Event creation and management
+- User registration and login
+- Docker containerization
+- PostgreSQL database integration
 
-## Version 1.10.0 - Social Features
-- Implemented event sharing functionality
-- Added user messaging system
-- Created comments on events/proposals
-- Added user following system
-- Implemented activity feed
-- Added social media integration
-
-## Version 1.11.0 - Advanced Search & Filter
-- Added advanced search filters
-- Implemented category filtering
-- Added date range filtering
-- Created saved search queries
-- Added search result sorting options
-
-## Version 1.12.0 - Performance & Security Enhancements
-- Implemented performance optimization techniques
-- Added enhanced security measures
-- Added data encryption
-- Implemented rate limiting
-- Added input validation
-- Added security headers
-- Added regular security audit capabilities
+### Known Issues:
+- Some API endpoints require authentication fixes
+- UI needs responsive design improvements

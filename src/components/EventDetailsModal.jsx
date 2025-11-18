@@ -1,8 +1,137 @@
 import React from 'react';
 import { XIcon, CalendarIcon, MapPinIcon, UsersIcon, DollarSignIcon, CheckCircleIcon, StarIcon, ShareIcon, HeartIcon, TrendingUpIcon } from './Icons';
 
-const EventDetailsModal = ({ event, onClose }) => {
+const EventDetailsModal = ({ event, onClose, userRole, onRegister, onModify, onCancel, onDelete, onManageParticipants }) => {
   if (!event) return null;
+  
+  // Check if user is admin
+  const isAdmin = userRole === 'admin';
+  
+  // Check if user is registered (this would come from the event data in a real implementation)
+  // For now, we'll simulate this with a simple check
+  const isRegistered = event.isRegistered || false;
+
+  // Function to add event to calendar
+  const addToCalendar = () => {
+    try {
+      // Create an ICS file content for calendar integration
+      // Handle different date formats properly
+      let eventDate = event.date;
+      // If date is already an ISO string, extract just the date part
+      if (typeof eventDate === 'string' && eventDate.includes('T')) {
+        eventDate = eventDate.split('T')[0];
+      }
+      
+      // Validate date and time
+      const dateStr = `${eventDate}T${event.time || '00:00:00'}`;
+      const startDateObj = new Date(dateStr);
+      
+      if (isNaN(startDateObj.getTime())) {
+        throw new Error('Invalid date or time format');
+      }
+      
+      const startDate = startDateObj.toISOString().replace(/-|:|\.\d\d\d/g, '');
+      const endDate = new Date(startDateObj.getTime() + 3600000).toISOString().replace(/-|:|\.\d\d\d/g, ''); // Add 1 hour
+      
+      const icsContent = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        `UID:${event.id}@eventhub`,
+        `DTSTART:${startDate}`,
+        `DTEND:${endDate}`,
+        `SUMMARY:${event.title}`,
+        `DESCRIPTION:${event.description}`,
+        `LOCATION:${event.location}`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\n');
+      
+      // Create a Blob and download it
+      const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.setAttribute('download', `${event.title.replace(/\s+/g, '_')}.ics`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      
+      alert('Événement ajouté à votre calendrier !');
+    } catch (error) {
+      console.error('Calendar export error:', error);
+      alert('Erreur lors de l\'ajout à votre calendrier. Le lien a été copié dans le presse-papiers.');
+      // Fallback to copying the event details to clipboard
+      // Handle different date formats
+      let eventDate = event.date;
+      if (typeof eventDate === 'string' && eventDate.includes('T')) {
+        eventDate = eventDate.split('T')[0];
+      }
+      const dateObj = new Date(eventDate);
+      const formattedDate = isNaN(dateObj.getTime()) 
+        ? 'Date invalide' 
+        : dateObj.toLocaleDateString('fr-FR');
+      
+      navigator.clipboard.writeText(
+        `Événement: ${event.title}\n` +
+        `Date: ${formattedDate}\n` +
+        `Heure: ${event.time}\n` +
+        `Lieu: ${event.location}\n` +
+        `Description: ${event.description}`
+      );
+    }
+  };
+  
+  // Function to share the event
+  const shareEvent = async () => {
+    try {
+      const shareData = {
+        title: event.title,
+        text: `Je vous invite à participer à l'événement "${event.title}"`,
+        url: window.location.href
+      };
+      
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        // Fallback for browsers that don't support Web Share API
+        await navigator.clipboard.writeText(window.location.href);
+        alert('Lien de l\'événement copié dans le presse-papiers !');
+      }
+    } catch (error) {
+      console.error('Share error:', error);
+      // Fallback to copying the URL to clipboard
+      navigator.clipboard.writeText(window.location.href);
+      alert('Lien de l\'événement copié dans le presse-papiers !');
+    }
+  };
+  
+  // Function to add event to favorites
+  const addToFavorites = async () => {
+    try {
+      // In a real implementation, this would call an API to save the favorite
+      // For now, we'll use localStorage to simulate the feature
+      const favorites = JSON.parse(localStorage.getItem('eventFavorites') || '[]');
+      if (!favorites.includes(event.id)) {
+        favorites.push(event.id);
+        localStorage.setItem('eventFavorites', JSON.stringify(favorites));
+        alert('Événement ajouté aux favoris !');
+      } else {
+        alert('Cet événement est déjà dans vos favoris.');
+      }
+    } catch (error) {
+      console.error('Favorite error:', error);
+      alert('Erreur lors de l\'ajout aux favoris.');
+    }
+  };
+  
+  // Function to send notification
+  const sendNotification = () => {
+    alert('Dans une application réelle, cela enverrait une notification à tous les participants.');
+    // In a real implementation, this would:
+    // 1. Open a notification composer modal
+    // 2. Allow the admin to write a message
+    // 3. Call an API to send the notification to all participants
+  };
   
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -22,7 +151,17 @@ const EventDetailsModal = ({ event, onClose }) => {
             <div className="mb-6">
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-sm text-gray-500">
-                  Posté par {event.createdby} le {new Date(event.createdat).toLocaleDateString('fr-FR')}
+                  Posté par {event.createdby} le {(() => {
+                    // Handle different date formats
+                    let createdDate = event.createdat;
+                    if (typeof createdDate === 'string' && createdDate.includes('T')) {
+                      createdDate = createdDate.split('T')[0];
+                    }
+                    const dateObj = new Date(createdDate);
+                    return isNaN(dateObj.getTime()) 
+                      ? 'Date invalide' 
+                      : dateObj.toLocaleDateString('fr-FR');
+                  })()}
                 </span>
               </div>
               
@@ -43,7 +182,17 @@ const EventDetailsModal = ({ event, onClose }) => {
                 <div>
                   <p className="text-sm text-gray-500">Date et heure</p>
                   <p className="font-medium">
-                    {new Date(event.date).toLocaleDateString('fr-FR')} à {event.time}
+                    {(() => {
+                      // Handle different date formats
+                      let eventDate = event.date;
+                      if (typeof eventDate === 'string' && eventDate.includes('T')) {
+                        eventDate = eventDate.split('T')[0];
+                      }
+                      const dateObj = new Date(eventDate);
+                      return isNaN(dateObj.getTime()) 
+                        ? 'Date invalide' 
+                        : dateObj.toLocaleDateString('fr-FR');
+                    })()} à {event.time}
                   </p>
                 </div>
               </div>
@@ -136,10 +285,16 @@ const EventDetailsModal = ({ event, onClose }) => {
           <div className="lg:col-span-1">
             <div className="bg-gray-50 rounded-xl p-6 sticky top-6">
               <div className="mb-6">
-                <button className="w-full py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium mb-3">
-                  Participer à l'événement
+                <button 
+                  className={`w-full py-3 ${isRegistered ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg font-medium mb-3`}
+                  onClick={() => onRegister && onRegister(event)}
+                >
+                  {isRegistered ? 'Se désinscrire de l\'événement' : 'Participer à l\'événement'}
                 </button>
-                <button className="w-full py-3 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-100">
+                <button 
+                  className="w-full py-3 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-100"
+                  onClick={addToCalendar}
+                >
                   <CalendarIcon className="w-5 h-5" />
                   Ajouter à mon calendrier
                 </button>
@@ -148,11 +303,17 @@ const EventDetailsModal = ({ event, onClose }) => {
               <div className="mb-6">
                 <h3 className="text-lg font-semibold mb-3">Partager</h3>
                 <div className="flex gap-3">
-                  <button className="flex-1 py-2 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50">
+                  <button 
+                    className="flex-1 py-2 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50"
+                    onClick={shareEvent}
+                  >
                     <ShareIcon className="w-4 h-4" />
                     <span className="text-sm">Partager</span>
                   </button>
-                  <button className="flex-1 py-2 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50">
+                  <button 
+                    className="flex-1 py-2 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50"
+                    onClick={addToFavorites}
+                  >
                     <HeartIcon className="w-4 h-4" />
                     <span className="text-sm">Favori</span>
                   </button>
@@ -189,24 +350,44 @@ const EventDetailsModal = ({ event, onClose }) => {
                 </div>
               </div>
               
-              {/* Admin actions */}
-              <div className="mt-6 pt-6 border-t">
-                <h3 className="text-lg font-semibold mb-3">Actions administrateur</h3>
-                <div className="space-y-2">
-                  <button className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3">
-                    Modifier l'événement
-                  </button>
-                  <button className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3">
-                    Gérer les inscriptions
-                  </button>
-                  <button className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3">
-                    Envoyer une notification
-                  </button>
-                  <button className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3 text-red-600">
-                    Annuler l'événement
-                  </button>
+              {/* Admin actions - only show for admin users */}
+              {isAdmin && (
+                <div className="mt-6 pt-6 border-t">
+                  <h3 className="text-lg font-semibold mb-3">Actions administrateur</h3>
+                  <div className="space-y-2">
+                    <button 
+                      className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3"
+                      onClick={() => onModify && onModify(event)}
+                    >
+                      Modifier l'événement
+                    </button>
+                    <button 
+                      className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3"
+                      onClick={() => onManageParticipants && onManageParticipants(event)}
+                    >
+                      Gérer les inscriptions
+                    </button>
+                    <button 
+                      className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3"
+                      onClick={sendNotification}
+                    >
+                      Envoyer une notification
+                    </button>
+                    <button 
+                      className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3 text-red-600"
+                      onClick={() => onCancel && onCancel(event)}
+                    >
+                      Annuler l'événement
+                    </button>
+                    <button 
+                      className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3 text-red-600"
+                      onClick={() => onDelete && onDelete(event)}
+                    >
+                      Supprimer l'événement
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

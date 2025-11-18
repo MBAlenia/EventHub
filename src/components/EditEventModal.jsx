@@ -22,15 +22,29 @@ const EditEventModal = ({ event, onClose, onSave }) => {
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Helper function to format date from ISO string to yyyy-MM-dd
+  const formatDateForInput = (dateString) => {
+    if (!dateString) return '';
+    // Handle both Date objects and ISO string formats
+    const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
+    if (isNaN(date.getTime())) return '';
+    
+    // Format as yyyy-MM-dd
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   // Initialize form data with event data
   useEffect(() => {
     if (event) {
       setEventData({
         title: event.title || '',
         description: event.description || '',
-        date: event.date || '',
+        date: formatDateForInput(event.date) || '',
         time: event.time || '',
-        endDate: event.enddate || event.endDate || '',
+        endDate: formatDateForInput(event.enddate || event.endDate) || '',
         endTime: event.endtime || event.endTime || '',
         location: event.location || '',
         maxParticipants: event.maxparticipants || event.maxParticipants || '',

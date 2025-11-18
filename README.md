@@ -1,140 +1,132 @@
 # EventHub
 
-EventHub is a comprehensive event management platform that allows users to create, manage, and participate in events. This application includes features for event planning, proposal submission, voting, notifications, and analytics.
+EventHub is a comprehensive event management platform that allows organizations to create, manage, and participate in events. The platform includes features for event creation, proposal voting, user management, notifications, analytics, and gamification.
 
 ## Features
 
-- **Event Management**: Create, update, and manage events
+- **Event Management**: Create and manage events with detailed information
 - **Proposal System**: Submit and vote on event proposals
-- **User Management**: Role-based access control (member, organizer, admin)
-- **Real-time Notifications**: WebSocket-powered notifications
-- **Analytics Dashboard**: Visualize event data and statistics
-- **Calendar View**: Browse events in a calendar format
-- **Profile Management**: User profiles with preferences
-- **Multi-language Support**: Support for multiple languages
+- **User Management**: Role-based access control (admin, organizer, member)
+- **Notifications**: Real-time notifications using WebSocket
+- **Analytics**: Dashboard with event metrics and statistics
+- **Gamification**: Points system and leaderboard to encourage participation
+- **Calendar Integration**: Calendar view of events
+- **Authentication**: Windows SSO authentication
+
+## Technology Stack
+
+### Frontend
+- React.js
+- Axios for API requests
+- Socket.IO client for real-time notifications
+
+### Backend
+- Node.js with Express.js
+- PostgreSQL database
+- Socket.IO for real-time communication
+- JWT for authentication
+
+### Deployment
+- Docker containerization
+- Nginx web server
 
 ## Prerequisites
 
-- Node.js (v14 or higher)
-- PostgreSQL database
-- npm or yarn package manager
+- Docker and Docker Compose
+- Node.js (for development)
+- PostgreSQL (when not using Docker)
 
 ## Installation
 
-### Backend
-
-1. Navigate to the backend directory:
+1. Clone the repository:
    ```bash
-   cd backend
+   git clone <repository-url>
    ```
 
-2. Install dependencies:
+2. Navigate to the project directory:
    ```bash
-   npm install
+   cd eventhub
    ```
 
-3. Set up environment variables:
-   Create a `.env` file in the backend directory with the following variables:
-   ```
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_NAME=eventhub
-   DB_USER=your_username
-   DB_PASSWORD=your_password
-   PORT=5002
-   ```
-
-4. Start the backend server:
+3. Start the application using Docker:
    ```bash
-   npm start
+   docker-compose up --build
    ```
 
-### Frontend
+## Usage
 
-1. Navigate to the root directory:
-   ```bash
-   cd ..
-   ```
+- Frontend: http://localhost:3000
+- Backend API: http://localhost:5002
+- pgAdmin: http://localhost:5000 (for database management)
 
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
+## API Endpoints
 
-3. Start the frontend development server:
-   ```bash
-   npm start
-   ```
+### Authentication
+- `POST /api/auth/login` - User login
+- `POST /api/auth/register` - User registration
+- `POST /api/auth/sso-login` - Windows SSO login
+- `GET /api/auth/user` - Get current user information
 
-## Testing
+### Users
+- `GET /api/users` - Get all users (admin only)
+- `POST /api/users` - Create a new user (admin only)
+- `PUT /api/users/:id` - Update a user (admin only)
+- `DELETE /api/users/:id` - Delete a user (admin only)
 
-### Notification System Test
+### Events
+- `GET /api/events` - Get all events
+- `GET /api/events/:id` - Get a specific event
+- `POST /api/events` - Create a new event
+- `PUT /api/events/:id` - Update an event
+- `DELETE /api/events/:id` - Delete an event
 
-To test the notification system with multiple users:
+### Proposals
+- `GET /api/proposals` - Get all proposals
+- `POST /api/proposals` - Create a new proposal
+- `PUT /api/proposals/:id` - Update a proposal
+- `DELETE /api/proposals/:id` - Delete a proposal
 
-```bash
-cd backend
-npm run test-notifications
-```
+### Notifications
+- `GET /api/notifications` - Get user notifications
+- `PUT /api/notifications/:id/read` - Mark notification as read
+- `PUT /api/notifications/read-all` - Mark all notifications as read
+- `PUT /api/notifications/:id/unread` - Mark notification as unread
 
-This script will:
-- Register two test users
-- Connect to the WebSocket server
-- Create a test event and proposal
-- Verify that notifications are sent to both users
-
-## Database Setup
-
-The application will automatically create the necessary tables on first run. Make sure your PostgreSQL database is running and the credentials in your `.env` file are correct.
-
-## API Documentation
-
-The backend API includes endpoints for:
-- User authentication (register, login, profile management)
-- Event management (create, read, update, delete)
-- Proposal management (submit, vote, update)
-- Notifications (real-time via WebSocket, mark as read/unread)
-- Analytics (event statistics and metrics)
-- Notification preferences (get and update user preferences)
-
-## Notification System
-
-The notification system includes:
-- Real-time notifications via WebSocket
-- Notification filtering by read status and type
-- Notification preferences management
-- Support for multiple notification channels (in-app, email, push)
+### Gamification
+- `GET /api/gamification/leaderboard` - Get leaderboard
+- `GET /api/gamification/:userId` - Get user gamification data
+- `POST /api/gamification/:userId/points` - Add points to user (admin only)
 
 ## Development
 
-### Folder Structure
-
-```
-eventhub/
-├── backend/
-│   ├── server.js          # Main server file
-│   ├── package.json       # Backend dependencies
-│   └── ...                # Other backend files
-├── src/                   # Frontend source code
-│   ├── components/        # React components
-│   ├── api.js            # API service
-│   └── ...                # Other frontend files
-├── docs/                  # Documentation
-└── README.md             # This file
+### Backend Development
+```bash
+cd backend
+npm install
+npm start
 ```
 
-## Contributing
+### Frontend Development
+```bash
+npm install
+npm start
+```
 
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a pull request
+## Docker Deployment
+
+For production deployment:
+```bash
+docker-compose -f docker-compose-prod.yml up --build -d
+```
+
+## Version History
+
+See [VERSION_HISTORY.md](VERSION_HISTORY.md) for detailed version information.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for recent changes.
 
 ## License
 
 This project is licensed under the MIT License.
-
-## Support
-
-For support, please open an issue on the GitHub repository or contact the development team.

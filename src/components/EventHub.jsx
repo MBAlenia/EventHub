@@ -296,6 +296,18 @@ const EventHub = ({ onLogout }) => {
                event.status === 'full' ? 'Complet' : 'Voir'}
             </button>
           )}
+          
+          {isProposal && (
+            <button 
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+              onClick={() => {
+                setSelectedEvent(event);
+                setShowEventDetails(true);
+              }}
+            >
+              Voir la proposition
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -682,7 +694,7 @@ const EventHub = ({ onLogout }) => {
             {eventsView === 'grid' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {events.map(event => (
-                  <EventCard key={event.id} event={event} />
+                  <EventCard key={event.id} event={event} isProposal={false} />
                 ))}
               </div>
             ) : (

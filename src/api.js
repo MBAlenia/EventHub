@@ -56,7 +56,7 @@ const apiRequest = async (endpoint, options = {}) => {
 export const authAPI = {
   // Register a new user
   register: async (userData) => {
-    return apiRequest('/register', {
+    return apiRequest('/auth/register', {
       method: 'POST',
       body: JSON.stringify(userData),
     });
@@ -64,20 +64,28 @@ export const authAPI = {
   
   // Login user
   login: async (credentials) => {
-    return apiRequest('/login', {
+    return apiRequest('/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
     });
   },
   
+  // Windows SSO login
+  ssoLogin: async (ssoData) => {
+    return apiRequest('/auth/sso-login', {
+      method: 'POST',
+      body: JSON.stringify(ssoData),
+    });
+  },
+  
   // Get current user
   getCurrentUser: async () => {
-    return apiRequest('/user');
+    return apiRequest('/auth/user');
   },
   
   // Update user profile
   updateUser: async (userData) => {
-    return apiRequest('/user', {
+    return apiRequest('/auth/user', {
       method: 'PUT',
       body: JSON.stringify(userData),
     });
@@ -157,6 +165,61 @@ export const eventsAPI = {
       method: 'DELETE',
     });
   },
+  
+  // Cancel an event (update status to cancelled)
+  cancelEvent: async (id) => {
+    return apiRequest(`/events/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'cancelled' }),
+    });
+  },
+  
+  // Register user for an event
+  registerForEvent: async (eventId, userId) => {
+    return apiRequest(`/event-registrations/${eventId}/register`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+  
+  // Unregister user from an event
+  unregisterFromEvent: async (eventId, userId) => {
+    return apiRequest(`/event-registrations/${eventId}/unregister`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+  
+  // Get event participants
+  getEventParticipants: async (eventId) => {
+    return apiRequest(`/event-registrations/${eventId}/participants`);
+  },
+
+  // Add participant to event
+  addParticipant: async (eventId, userId) => {
+    return apiRequest(`/event-registrations/${eventId}/participants`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+  
+  // Remove participant from event
+  removeParticipant: async (eventId, userId) => {
+    return apiRequest(`/event-registrations/${eventId}/participants/${userId}`, {
+      method: 'DELETE',
+    });
+  },
+  
+  // Add event to user's favorites
+  addToFavorites: async (eventId, userId) => {
+    // In a real implementation, this would add the event to user's favorites
+    // For now, we'll simulate the API call
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({ success: true, message: 'Event added to favorites' });
+      }, 500);
+    });
+  },
 };
 
 // Proposals API
@@ -220,12 +283,12 @@ export const notificationsAPI = {
   
   // Get notification preferences
   getPreferences: async () => {
-    return apiRequest('/notification-preferences');
+    return apiRequest('/notifications/preferences');
   },
   
   // Update notification preferences
   updatePreferences: async (eventType, preferences) => {
-    return apiRequest(`/notification-preferences/${eventType}`, {
+    return apiRequest(`/notifications/preferences/${eventType}`, {
       method: 'PUT',
       body: JSON.stringify(preferences),
     });
@@ -240,6 +303,27 @@ export const analyticsAPI = {
   },
 };
 
+// Gamification API
+export const gamificationAPI = {
+  // Add points to a user
+  addPoints: async (userId, points, reason) => {
+    return apiRequest(`/gamification/${userId}/points`, {
+      method: 'POST',
+      body: JSON.stringify({ points, reason }),
+    });
+  },
+  
+  // Get user gamification data
+  getUserData: async (userId) => {
+    return apiRequest(`/gamification/${userId}`);
+  },
+  
+  // Get leaderboard
+  getLeaderboard: async () => {
+    return apiRequest('/gamification/leaderboard');
+  },
+};
+
 // Export the base API functions
 export default {
   authAPI,
@@ -248,4 +332,5 @@ export default {
   proposalsAPI,
   notificationsAPI,
   analyticsAPI,
+  gamificationAPI,
 };
