@@ -1,113 +1,140 @@
-# EventHub - Enterprise Event Management Platform
+# EventHub
 
-EventHub is a comprehensive platform for managing corporate events, proposals, and team activities.
+EventHub is a comprehensive event management platform that allows users to create, manage, and participate in events. This application includes features for event planning, proposal submission, voting, notifications, and analytics.
 
 ## Features
 
-- Event creation and management
-- Proposal submission and voting
-- User authentication and profiles
-- Team collaboration tools
-- Analytics and reporting
+- **Event Management**: Create, update, and manage events
+- **Proposal System**: Submit and vote on event proposals
+- **User Management**: Role-based access control (member, organizer, admin)
+- **Real-time Notifications**: WebSocket-powered notifications
+- **Analytics Dashboard**: Visualize event data and statistics
+- **Calendar View**: Browse events in a calendar format
+- **Profile Management**: User profiles with preferences
+- **Multi-language Support**: Support for multiple languages
 
 ## Prerequisites
 
-- Docker and Docker Compose
-- Node.js (for development)
-- PostgreSQL client tools (psql)
+- Node.js (v14 or higher)
+- PostgreSQL database
+- npm or yarn package manager
 
-## Quick Start with Docker
+## Installation
 
-### Development Setup
+### Backend
 
-1. Clone the repository
-2. Run `docker-compose up --build` to start all services
-3. Access the application at `http://localhost:3000`
-4. Backend API is available at `http://localhost:5002`
-5. PostgreSQL database is available at `localhost:5432`
-6. pgAdmin is available at `http://localhost:5050`
+1. Navigate to the backend directory:
+   ```bash
+   cd backend
+   ```
 
-### Production Setup
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-1. Ensure environment variables are set in `.env.prod`
-2. Run `docker-compose -f docker-compose-prod.yml up -d` to start services
-3. Access the application at your configured domain
-4. PostgreSQL database is available at `localhost:5432`
-5. pgAdmin is available at your configured subdomain
+3. Set up environment variables:
+   Create a `.env` file in the backend directory with the following variables:
+   ```
+   DB_HOST=localhost
+   DB_PORT=5432
+   DB_NAME=eventhub
+   DB_USER=your_username
+   DB_PASSWORD=your_password
+   PORT=5002
+   ```
 
-## Database Management
+4. Start the backend server:
+   ```bash
+   npm start
+   ```
 
-### Populate Sample Data
+### Frontend
 
-Run the sample data population script:
+1. Navigate to the root directory:
+   ```bash
+   cd ..
+   ```
+
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+
+3. Start the frontend development server:
+   ```bash
+   npm start
+   ```
+
+## Testing
+
+### Notification System Test
+
+To test the notification system with multiple users:
 
 ```bash
-# On Unix/Linux/MacOS
-./run-populate-data.sh
-
-# On Windows
-run-populate-data.bat
+cd backend
+npm run test-notifications
 ```
 
-### Update Database with SQL Script
+This script will:
+- Register two test users
+- Connect to the WebSocket server
+- Create a test event and proposal
+- Verify that notifications are sent to both users
 
-We've provided SQL scripts to update the database with all sample data:
+## Database Setup
 
-- `update-database.sql` - Contains all sample data
-- `run-update-database.sh` - Shell script to execute the SQL file
-- `run-update-database.bat` - Windows batch script to execute the SQL file
+The application will automatically create the necessary tables on first run. Make sure your PostgreSQL database is running and the credentials in your `.env` file are correct.
 
-To run the update:
+## API Documentation
 
-```bash
-# On Unix/Linux/MacOS
-./run-update-database.sh
+The backend API includes endpoints for:
+- User authentication (register, login, profile management)
+- Event management (create, read, update, delete)
+- Proposal management (submit, vote, update)
+- Notifications (real-time via WebSocket, mark as read/unread)
+- Analytics (event statistics and metrics)
+- Notification preferences (get and update user preferences)
 
-# On Windows
-run-update-database.bat
+## Notification System
+
+The notification system includes:
+- Real-time notifications via WebSocket
+- Notification filtering by read status and type
+- Notification preferences management
+- Support for multiple notification channels (in-app, email, push)
+
+## Development
+
+### Folder Structure
+
+```
+eventhub/
+├── backend/
+│   ├── server.js          # Main server file
+│   ├── package.json       # Backend dependencies
+│   └── ...                # Other backend files
+├── src/                   # Frontend source code
+│   ├── components/        # React components
+│   ├── api.js            # API service
+│   └── ...                # Other frontend files
+├── docs/                  # Documentation
+└── README.md             # This file
 ```
 
-## Services Overview
+## Contributing
 
-### Development (`docker-compose.yml`)
+1. Fork the repository
+2. Create a feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a pull request
 
-- **Frontend**: React application on port 3000
-- **Backend**: Express.js API on port 5002
-- **PostgreSQL**: Database on port 5432
-- **pgAdmin**: Database administration on port 5050
+## License
 
-### Production (`docker-compose-prod.yml`)
+This project is licensed under the MIT License.
 
-- **Frontend**: React application (built for production)
-- **Backend**: Express.js API with production settings
-- **PostgreSQL**: Database with persistent storage
-- **pgAdmin**: Remote database administration with Traefik routing
+## Support
 
-## Environment Variables
-
-Copy `.env.example` to `.env` for development or `.env.prod` for production and adjust values as needed.
-
-## Accessing pgAdmin Remotely
-
-In the production setup, pgAdmin is now accessible remotely through Traefik routing. The default credentials are:
-
-- Email: admin@eventhub.com
-- Password: admin
-
-These can be customized through environment variables:
-
-- `PGADMIN_DEFAULT_EMAIL`
-- `PGADMIN_DEFAULT_PASSWORD`
-
-## Troubleshooting
-
-If you encounter issues:
-
-1. Ensure all Docker containers are running: `docker-compose ps`
-2. Check logs: `docker-compose logs [service-name]`
-3. Restart services: `docker-compose down && docker-compose up --build`
-
-For production issues:
-
-1. Check production logs: `docker-compose -f docker-compose-prod.yml logs`
-2. Restart production services: `docker-compose -f docker-compose-prod.yml down && docker-compose -f docker-compose-prod.yml up -d`
+For support, please open an issue on the GitHub repository or contact the development team.

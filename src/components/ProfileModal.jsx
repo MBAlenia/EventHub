@@ -1,7 +1,7 @@
 import React from 'react';
 import { XIcon, MailIcon, PhoneIcon, CalendarIcon, MapPinIcon, BriefcaseIcon, DollarSignIcon } from './Icons';
 
-const ProfileModal = ({ user, onClose }) => {
+const ProfileModal = ({ user, onClose, onEdit }) => {
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -144,7 +144,10 @@ const ProfileModal = ({ user, onClose }) => {
             >
               Fermer
             </button>
-            <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+            <button 
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              onClick={onEdit}
+            >
               Modifier
             </button>
           </div>

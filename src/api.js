@@ -38,6 +38,10 @@ const apiRequest = async (endpoint, options = {}) => {
     const data = await response.json();
     
     if (!response.ok) {
+      // Handle validation errors
+      if (response.status === 400 && data.error === 'Validation failed') {
+        throw new Error(`Validation failed: ${data.details ? data.details.join(', ') : data.message}`);
+      }
       throw new Error(data.error || 'API request failed');
     }
     
@@ -86,6 +90,29 @@ export const usersAPI = {
   getAllUsers: async () => {
     return apiRequest('/users');
   },
+  
+  // Create a new user (admin only)
+  createUser: async (userData) => {
+    return apiRequest('/users', {
+      method: 'POST',
+      body: JSON.stringify(userData),
+    });
+  },
+  
+  // Update a user (admin only)
+  updateUser: async (id, userData) => {
+    return apiRequest(`/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(userData),
+    });
+  },
+  
+  // Delete a user (admin only)
+  deleteUser: async (id) => {
+    return apiRequest(`/users/${id}`, {
+      method: 'DELETE',
+    });
+  },
 };
 
 // Members API
@@ -115,6 +142,21 @@ export const eventsAPI = {
       body: JSON.stringify(eventData),
     });
   },
+  
+  // Update an event
+  updateEvent: async (id, eventData) => {
+    return apiRequest(`/events/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(eventData),
+    });
+  },
+  
+  // Delete an event
+  deleteEvent: async (id) => {
+    return apiRequest(`/events/${id}`, {
+      method: 'DELETE',
+    });
+  },
 };
 
 // Proposals API
@@ -129,6 +171,21 @@ export const proposalsAPI = {
     return apiRequest('/proposals', {
       method: 'POST',
       body: JSON.stringify(proposalData),
+    });
+  },
+  
+  // Update a proposal
+  updateProposal: async (id, proposalData) => {
+    return apiRequest(`/proposals/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(proposalData),
+    });
+  },
+  
+  // Delete a proposal
+  deleteProposal: async (id) => {
+    return apiRequest(`/proposals/${id}`, {
+      method: 'DELETE',
     });
   },
 };
@@ -147,10 +204,30 @@ export const notificationsAPI = {
     });
   },
   
+  // Mark a notification as unread
+  markAsUnread: async (id) => {
+    return apiRequest(`/notifications/${id}/unread`, {
+      method: 'PUT',
+    });
+  },
+  
   // Mark all notifications as read
   markAllAsRead: async () => {
     return apiRequest('/notifications/read-all', {
       method: 'PUT',
+    });
+  },
+  
+  // Get notification preferences
+  getPreferences: async () => {
+    return apiRequest('/notification-preferences');
+  },
+  
+  // Update notification preferences
+  updatePreferences: async (eventType, preferences) => {
+    return apiRequest(`/notification-preferences/${eventType}`, {
+      method: 'PUT',
+      body: JSON.stringify(preferences),
     });
   },
 };

@@ -17,6 +17,75 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
     pricePerParticipant: '',
     eventType: 'onsite'
   });
+  
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const validateForm = () => {
+    const newErrors = {};
+    
+    // Title validation
+    if (!eventData.title.trim()) {
+      newErrors.title = 'Le titre est requis';
+    } else if (eventData.title.trim().length < 3) {
+      newErrors.title = 'Le titre doit contenir au moins 3 caractères';
+    }
+    
+    // Date validation
+    if (!eventData.date) {
+      newErrors.date = 'La date de début est requise';
+    }
+    
+    if (!eventData.time) {
+      newErrors.time = 'L\'heure de début est requise';
+    }
+    
+    // Location validation
+    if (!eventData.location.trim()) {
+      newErrors.location = 'Le lieu est requis';
+    }
+    
+    // Participant validation
+    if (eventData.maxParticipants && eventData.minParticipants) {
+      const max = parseInt(eventData.maxParticipants);
+      const min = parseInt(eventData.minParticipants);
+      
+      if (max < min) {
+        newErrors.maxParticipants = 'Le nombre maximum de participants doit être supérieur ou égal au minimum';
+      }
+      
+      if (max < 1) {
+        newErrors.maxParticipants = 'Le nombre maximum de participants doit être supérieur à 0';
+      }
+      
+      if (min < 1) {
+        newErrors.minParticipants = 'Le nombre minimum de participants doit être supérieur à 0';
+      }
+    }
+    
+    // Price validation
+    if (eventData.pricePerParticipant && parseFloat(eventData.pricePerParticipant) < 0) {
+      newErrors.pricePerParticipant = 'Le prix par participant ne peut pas être négatif';
+    }
+    
+    // Budget validation
+    if (eventData.budget && parseFloat(eventData.budget) < 0) {
+      newErrors.budget = 'Le budget ne peut pas être négatif';
+    }
+    
+    // End date validation
+    if (eventData.endDate && eventData.date) {
+      const startDate = new Date(`${eventData.date}T${eventData.time}`);
+      const endDate = new Date(`${eventData.endDate}T${eventData.endTime || '00:00'}`);
+      
+      if (endDate < startDate) {
+        newErrors.endDate = 'La date de fin doit être postérieure à la date de début';
+      }
+    }
+    
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -24,11 +93,33 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
       ...prev,
       [name]: value
     }));
+    
+    // Clear error when user starts typing
+    if (errors[name]) {
+      setErrors(prev => ({
+        ...prev,
+        [name]: ''
+      }));
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSubmit(eventData);
+    
+    if (!validateForm()) {
+      return;
+    }
+    
+    setIsSubmitting(true);
+    
+    try {
+      await onSubmit(eventData);
+    } catch (err) {
+      console.error('Error submitting event:', err);
+      // Handle error (show message to user)
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -40,6 +131,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
             <button 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
+              disabled={isSubmitting}
             >
               <XIcon />
             </button>
@@ -57,10 +149,14 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   name="title"
                   value={eventData.title}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                    errors.title ? 'border-red-500' : 'border-gray-300'
+                  }`}
                   placeholder="Nom de l'événement"
                   required
+                  disabled={isSubmitting}
                 />
+                {errors.title && <p className="mt-1 text-sm text-red-600">{errors.title}</p>}
               </div>
               
               <div>
@@ -73,6 +169,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   value={eventData.category}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  disabled={isSubmitting}
                 >
                   <option value="professional">Professionnel</option>
                   <option value="recreation">Loisirs</option>
@@ -95,10 +192,14 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     name="date"
                     value={eventData.date}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.date ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     required
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.date && <p className="mt-1 text-sm text-red-600">{errors.date}</p>}
               </div>
               
               <div>
@@ -115,10 +216,14 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     name="time"
                     value={eventData.time}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.time ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     required
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.time && <p className="mt-1 text-sm text-red-600">{errors.time}</p>}
               </div>
               
               <div>
@@ -135,9 +240,13 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     name="endDate"
                     value={eventData.endDate}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.endDate ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.endDate && <p className="mt-1 text-sm text-red-600">{errors.endDate}</p>}
               </div>
               
               <div>
@@ -155,6 +264,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     value={eventData.endTime}
                     onChange={handleChange}
                     className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    disabled={isSubmitting}
                   />
                 </div>
               </div>
@@ -173,11 +283,15 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     name="location"
                     value={eventData.location}
                     onChange={handleChange}
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.location ? 'border-red-500' : 'border-gray-300'
+                    }`}
                     placeholder="Adresse de l'événement"
                     required
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.location && <p className="mt-1 text-sm text-red-600">{errors.location}</p>}
               </div>
               
               <div>
@@ -190,6 +304,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   value={eventData.eventType}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  disabled={isSubmitting}
                 >
                   <option value="onsite">Présentiel</option>
                   <option value="online">En ligne</option>
@@ -212,9 +327,13 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     value={eventData.maxParticipants}
                     onChange={handleChange}
                     min="1"
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.maxParticipants ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.maxParticipants && <p className="mt-1 text-sm text-red-600">{errors.maxParticipants}</p>}
               </div>
               
               <div>
@@ -232,9 +351,13 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     value={eventData.minParticipants}
                     onChange={handleChange}
                     min="1"
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.minParticipants ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.minParticipants && <p className="mt-1 text-sm text-red-600">{errors.minParticipants}</p>}
               </div>
               
               <div>
@@ -253,9 +376,13 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     onChange={handleChange}
                     min="0"
                     step="0.01"
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.pricePerParticipant ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.pricePerParticipant && <p className="mt-1 text-sm text-red-600">{errors.pricePerParticipant}</p>}
               </div>
               
               <div>
@@ -274,9 +401,13 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     onChange={handleChange}
                     min="0"
                     step="0.01"
-                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                    className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
+                      errors.budget ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                    disabled={isSubmitting}
                   />
                 </div>
+                {errors.budget && <p className="mt-1 text-sm text-red-600">{errors.budget}</p>}
               </div>
             </div>
             
@@ -292,6 +423,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                 rows="4"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                 placeholder="Description détaillée de l'événement"
+                disabled={isSubmitting}
               ></textarea>
             </div>
             
@@ -300,14 +432,24 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                 type="button"
                 onClick={onClose}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors font-medium"
+                disabled={isSubmitting}
               >
                 Annuler
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors font-medium"
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors font-medium flex items-center"
+                disabled={isSubmitting}
               >
-                Créer l'événement
+                {isSubmitting ? (
+                  <>
+                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Création en cours...
+                  </>
+                ) : 'Créer l\'événement'}
               </button>
             </div>
           </form>

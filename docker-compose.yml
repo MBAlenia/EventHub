@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   eventhub-frontend:
     build:
@@ -29,9 +27,9 @@ services:
       - DB_NAME=eventhub
       - DB_USER=eventhub_user
       - DB_PASSWORD=eventhub_password
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
+    # Remove the volume mount to avoid issues with native modules
+    # volumes:
+    #   - ./backend:/app
 
   postgres:
     image: postgres:14
