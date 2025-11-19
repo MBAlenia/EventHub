@@ -1,49 +1,109 @@
-# EventHub Version History
+# EventHub - Version History
 
-## v1.3.1 (Current Version)
-**Release Date:** November 18, 2025
+## v2.7.0 (November 19, 2025)
+### Added
+- Header style reverted to traditional design while maintaining functionality
+- Improved member management with robust error handling
+- Enhanced analytics dashboard with proper data retrieval
+- Fixed notification system functionality
 
-### Features Implemented:
-- Windows SSO Authentication Implementation
-  - Added Windows SSO login button to LoginPage.jsx
-  - Implemented SSO login endpoint in backend
-  - Replaced Google/Apple login options with Windows SSO
+### Fixed
+- Invalid date display in member management
+- Member modify/delete button functionality
+- JSON parsing errors in user data handling
+- Header styling consistency
 
-- Backend Code Modularization
-  - Split monolithic server.js into separate route modules:
-    - users.js
-    - events.js
-    - proposals.js
-    - notifications.js
-    - analytics.js
-    - gamification.js
-    - eventRegistrations.js
-    - general.js
-  - Created specialized modules:
-    - socket.js for real-time notifications
-    - database.js for database initialization and sample data
-  - Implemented dependency injection pattern for all route modules
+## v2.6.0 (November 19, 2025)
+### Added
+- Enhanced password reset functionality with improved error handling
+- Complete member management system with edit/delete capabilities
+- Analytics dashboard data population scripts
+- Notification panel for viewing all notifications
+- Last activity date display in member management
 
-- Gamification System Fixes
-  - Fixed leaderboard API endpoint routing conflict
-  - Reordered gamification routes to prevent parameter conflicts
-  - Verified gamification data initialization
+### Fixed
+- Member management functionality in admin panel
+- Analytics dashboard data retrieval issues
+- Notification system "Voir toutes les modifications" functionality
+- Last activity date display in member management
 
-### Bug Fixes:
-- Fixed gamification leaderboard API 500 error
-- Resolved route parameter conflicts in gamification module
-- Fixed database connection configuration for Docker environment
+## v2.5.0 (November 19, 2025)
+### Added
+- Advanced data visualization features in analytics dashboard
+- Detailed analytics API endpoint with comprehensive data for visualization
+- Category distribution charts using pie charts
+- Participation trends visualization using line charts
+- Event status breakdown visualization using bar charts
+- Integration of Chart.js library for advanced data visualization
 
-### Technical Improvements:
-- Improved code maintainability through modularization
-- Enhanced error handling and logging
-- Better separation of concerns in backend architecture
-- Docker environment configuration optimization
+## v2.4.0 (November 19, 2025)
+### Added
+- Data export/import functionality in admin panel
+- Backend API endpoints for exporting and importing application data
+- File upload capability for data import
+- JSON export format for all application data
 
-## v1.2.0
-**Release Date:** November 17, 2025
+## v2.3.0 (November 19, 2025)
+### Added
+- System settings management in admin panel
+- Backend API for managing application settings
+- Settings database table for persistent configuration
 
-### Features Implemented:
+## v2.2.0 (November 18, 2025)
+### Added
+- Complete mobile responsiveness implementation
+- Touch-friendly controls for all interactive elements
+- Responsive design optimization for various screen sizes
+- Mobile menu for navigation on small screens
+
+## v2.1.0 (November 17, 2025)
+### Added
+- Password reset functionality moved to profile settings
+- User profile editing capabilities
+- Privacy settings management
+- Notification preferences configuration
+
+### Changed
+- Removed unused settings icon from Header.jsx
+
+## v2.0.0 (November 16, 2025)
+### Added
+- Complete user authentication system
+- Role-based access control (admin, organizer, member)
+- Event management functionality
+- Proposal system with voting
+- Notification system
+- Analytics dashboard
+- Admin panel with user management
+
+### Changed
+- Major architectural improvements
+- Enhanced security measures
+- Improved UI/UX design
+
+## v1.3.2 (November 18, 2025)
+### Added
+- Windows SSO login option
+- Real API connection in profile editing
+- Modular backend architecture
+
+### Changed
+- Replaced Google/Apple login with Windows SSO
+- Improved backend structure with dependency injection
+
+### Fixed
+- Gamification leaderboard API error
+- Docker environment configuration
+
+## v1.3.1 (November 18, 2025)
+### Added
+- Password change capability in profile settings
+
+### Changed
+- Moved password reset from separate feature to profile settings
+
+## v1.2.0 (November 17, 2025)
+### Added
 - Complete Event Management System
 - Proposal Voting System
 - User Role Management
@@ -53,22 +113,15 @@
 - Calendar View Enhancements
 - Admin Management Features
 
-### Bug Fixes:
-- Fixed PostgreSQL numeric field handling
-- Resolved API endpoint issues
-- Fixed form validation and error handling
+### Fixed
+- PostgreSQL numeric field handling
+- API endpoint issues
 
-## v1.1.0
-**Release Date:** November 16, 2025
-
-### Features Implemented:
+## v1.1.0 (November 16, 2025)
+### Added
 - Initial application structure
 - Basic authentication system
 - Event creation and management
 - User registration and login
 - Docker containerization
 - PostgreSQL database integration
-
-### Known Issues:
-- Some API endpoints require authentication fixes
-- UI needs responsive design improvements
