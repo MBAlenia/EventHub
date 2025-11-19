@@ -35,6 +35,14 @@ const apiRequest = async (endpoint, options = {}) => {
       return null;
     }
     
+    // Check if response is JSON
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      // If it's not JSON, it's likely an HTML error page
+      const text = await response.text();
+      throw new Error(`Server returned non-JSON response (status: ${response.status}): ${text.substring(0, 200)}...`);
+    }
+    
     const data = await response.json();
     
     if (!response.ok) {
@@ -42,7 +50,7 @@ const apiRequest = async (endpoint, options = {}) => {
       if (response.status === 400 && data.error === 'Validation failed') {
         throw new Error(`Validation failed: ${data.details ? data.details.join(', ') : data.message}`);
       }
-      throw new Error(data.error || 'API request failed');
+      throw new Error(data.error || `API request failed with status ${response.status}`);
     }
     
     return data;
@@ -88,6 +96,14 @@ export const authAPI = {
     return apiRequest('/auth/user', {
       method: 'PUT',
       body: JSON.stringify(userData),
+    });
+  },
+  
+  // Change user password
+  changePassword: async (currentPassword, newPassword) => {
+    return apiRequest('/auth/change-password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
     });
   },
 };
@@ -300,6 +316,11 @@ export const analyticsAPI = {
   // Get all analytics data
   getAllAnalytics: async () => {
     return apiRequest('/analytics');
+  },
+  
+  // Get detailed analytics data for advanced visualization
+  getDetailedAnalytics: async () => {
+    return apiRequest('/analytics/detailed');
   },
 };
 

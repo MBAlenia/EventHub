@@ -1,21 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import api from '../api';
 import Header from './Header';
-import LoginModal from './LoginModal';
-import CreateEventModal from './CreateEventModal';
-import CreateProposalModal from './CreateProposalModal';
-import ProfileModal from './ProfileModal';
-import EventDetailsModal from './EventDetailsModal';
-import EditEventModal from './EditEventModal';
-import ParticipantManagementModal from './ParticipantManagementModal';
-import GamificationTab from './GamificationTab';
 import EventsTab from './EventsTab';
 import MyEventsTab from './MyEventsTab';
+import CalendarTab from './CalendarTab';
 import ProposalsTab from './ProposalsTab';
 import AnalyticsTab from './AnalyticsTab';
 import MembersTab from './MembersTab';
 import AdminTab from './AdminTab';
-import CalendarTab from './CalendarTab';
+import GamificationTab from './GamificationTab';
+import LoginModal from './LoginModal';
+import ProfileModal from './ProfileModal';
+import ProfileEditModal from './ProfileEditModal';
+import CreateEventModal from './CreateEventModal';
+import CreateProposalModal from './CreateProposalModal';
+import EventDetailsModal from './EventDetailsModal';
+import EditEventModal from './EditEventModal';
+import ParticipantManagementModal from './ParticipantManagementModal';
+import api from '../api';
 
 const EventHubContainer = ({ onLogout }) => {
   const [activeTab, setActiveTab] = useState('events');
@@ -23,6 +24,7 @@ const EventHubContainer = ({ onLogout }) => {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [showProfileEditModal, setShowProfileEditModal] = useState(false);
   const [showNewProposalModal, setShowNewProposalModal] = useState(false);
   const [showEventDetails, setShowEventDetails] = useState(false);
   const [showEditEventModal, setShowEditEventModal] = useState(false);
@@ -33,6 +35,8 @@ const EventHubContainer = ({ onLogout }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [startDateFilter, setStartDateFilter] = useState('');
+  const [endDateFilter, setEndDateFilter] = useState('');
   const [showCreateEventModal, setShowCreateEventModal] = useState(false);
   const [showCalendar, setShowCalendar] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -163,6 +167,31 @@ const EventHubContainer = ({ onLogout }) => {
     fetchAnalyticsData();
   }, [currentUser, userRole]);
 
+  // Filter events based on search query, category, and date range
+  const filterEvents = (events) => {
+    return events.filter(event => {
+      // Search query filter
+      const matchesSearch = !searchQuery || 
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (event.description && event.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (event.location && event.location.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      // Category filter
+      const matchesCategory = selectedCategory === 'all' || 
+        (event.category && event.category.toLowerCase() === selectedCategory.toLowerCase());
+      
+      // Date range filter
+      const eventDate = new Date(event.date);
+      const matchesStartDate = !startDateFilter || eventDate >= new Date(startDateFilter);
+      const matchesEndDate = !endDateFilter || eventDate <= new Date(endDateFilter);
+      
+      return matchesSearch && matchesCategory && matchesStartDate && matchesEndDate;
+    });
+  };
+
+  // Get filtered events
+  const filteredEvents = filterEvents(events);
+
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
@@ -173,7 +202,6 @@ const EventHubContainer = ({ onLogout }) => {
         unreadNotifications={unreadNotifications}
         onShowNotifications={() => setShowNotifications(!showNotifications)}
         onShowProfile={() => setShowProfileModal(true)}
-        onShowSettings={() => {}}
         onLogout={onLogout}
         onShowLogin={() => setShowLoginModal(true)}
         searchQuery={searchQuery}
@@ -282,7 +310,7 @@ const EventHubContainer = ({ onLogout }) => {
       <main className="max-w-7xl mx-auto px-6 py-8">
         {activeTab === 'events' && (
           <EventsTab
-            events={events}
+            events={filteredEvents}
             eventsView={eventsView}
             setEventsView={setEventsView}
             searchQuery={searchQuery}
@@ -296,18 +324,30 @@ const EventHubContainer = ({ onLogout }) => {
             isProposalsTabEnabled={isProposalsTabEnabled}
             setSelectedEvent={setSelectedEvent}
             setShowEventDetails={setShowEventDetails}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            startDateFilter={startDateFilter}
+            setStartDateFilter={setStartDateFilter}
+            endDateFilter={endDateFilter}
+            setEndDateFilter={setEndDateFilter}
           />
         )}
         
         {activeTab === 'my-events' && (
           <MyEventsTab
-            events={events}
+            events={filteredEvents}
             eventsView={eventsView}
             setEventsView={setEventsView}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             setSelectedEvent={setSelectedEvent}
             setShowEventDetails={setShowEventDetails}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            startDateFilter={startDateFilter}
+            setStartDateFilter={setStartDateFilter}
+            endDateFilter={endDateFilter}
+            setEndDateFilter={setEndDateFilter}
           />
         )}
         
@@ -327,6 +367,12 @@ const EventHubContainer = ({ onLogout }) => {
             setShowNewProposalModal={setShowNewProposalModal}
             setSelectedEvent={setSelectedEvent}
             setShowEventDetails={setShowEventDetails}
+            selectedCategory={selectedCategory}
+            setSelectedCategory={setSelectedCategory}
+            startDateFilter={startDateFilter}
+            setStartDateFilter={setStartDateFilter}
+            endDateFilter={endDateFilter}
+            setEndDateFilter={setEndDateFilter}
           />
         )}
         
@@ -376,7 +422,35 @@ const EventHubContainer = ({ onLogout }) => {
         <ProfileModal
           user={currentUser}
           onClose={() => setShowProfileModal(false)}
+          onEdit={() => {
+            setShowProfileModal(false);
+            setShowProfileEditModal(true);
+          }}
           onUpdate={(updatedUser) => setCurrentUser(updatedUser)}
+        />
+      )}
+
+      {showProfileEditModal && (
+        <ProfileEditModal
+          user={currentUser}
+          onClose={() => setShowProfileEditModal(false)}
+          onSave={async (updatedUserData) => {
+            try {
+              // Call the API to update the user profile
+              const updatedUser = await api.usersAPI.updateUser(currentUser.id, updatedUserData);
+              
+              // Update the current user in the local state
+              setCurrentUser(updatedUser);
+              
+              // Close the edit modal
+              setShowProfileEditModal(false);
+              
+              alert('Profil mis à jour avec succès.');
+            } catch (error) {
+              console.error('Update profile error:', error);
+              alert('Erreur lors de la mise à jour du profil: ' + error.message);
+            }
+          }}
         />
       )}
       

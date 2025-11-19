@@ -47,6 +47,8 @@ const { router: analyticsRouter, setDependencies: setAnalyticsDependencies } = r
 const { router: gamificationRouter, setDependencies: setGamificationDependencies } = require('./routes/gamification');
 const { router: eventRegistrationsRouter, setDependencies: setEventRegistrationsDependencies } = require('./routes/eventRegistrations');
 const { router: generalRouter, setDependencies: setGeneralDependencies } = require('./routes/general');
+// Add settings route
+const { router: settingsRouter, setDependencies: setSettingsDependencies } = require('./routes/settings');
 
 // Import socket module
 const { initializeSocket, sendNotificationToUser } = require('./modules/socket');
@@ -61,6 +63,8 @@ setAnalyticsDependencies(client, authenticateToken);
 setGamificationDependencies(client, authenticateToken, authorizeAdmin);
 setEventRegistrationsDependencies(client, authenticateToken, authorizeAdmin);
 setGeneralDependencies(authenticateToken);
+// Add settings dependencies
+setSettingsDependencies(client, authenticateToken, authorizeAdmin);
 
 // Use route modules
 app.use('/api/auth', authRouter);
@@ -71,6 +75,7 @@ app.use('/api/notifications', notificationsRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/gamification', gamificationRouter);
 app.use('/api/event-registrations', eventRegistrationsRouter);
+app.use('/api/settings', settingsRouter);
 app.use('/', generalRouter);
 
 // Create HTTP server and attach Socket.IO

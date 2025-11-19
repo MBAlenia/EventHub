@@ -7,9 +7,12 @@ services:
       - "3000:80"
     restart: always
     depends_on:
-      - eventhub-backend
+      eventhub-backend:
+        condition: service_healthy
     environment:
-      - REACT_APP_API_BASE_URL=http://localhost/api
+      - REACT_APP_API_BASE_URL=/api
+    networks:
+      - app-network
 
   eventhub-backend:
     build:
@@ -19,7 +22,8 @@ services:
       - "5002:5002"
     restart: always
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
       - PORT=5002
       - DB_HOST=postgres
@@ -30,6 +34,13 @@ services:
     # Remove the volume mount to avoid issues with native modules
     # volumes:
     #   - ./backend:/app
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
   postgres:
     image: postgres:14
@@ -42,6 +53,13 @@ services:
       - POSTGRES_PASSWORD=eventhub_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventhub_user -d eventhub"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -55,7 +73,13 @@ services:
       - PGADMIN_DEFAULT_PASSWORD=admin
     volumes:
       - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - app-network
 
 volumes:
   postgres_data:
   pgadmin_data:
+
+networks:
+  app-network:
+    driver: bridge
