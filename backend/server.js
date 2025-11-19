@@ -21,13 +21,10 @@ const { client, initializeDatabase, insertSampleData } = require('./modules/data
 app.use(cors());
 app.use(express.json());
 
-// Serve static files from the React app build directory
-const buildPath = path.join(__dirname, '../build');
-if (fs.existsSync(buildPath)) {
-  app.use(express.static(buildPath));
-} else {
-  console.warn('Build directory not found. Frontend files will not be served.');
-}
+// Removed static file serving code since nginx handles this in Docker setup
+// The warning "Build directory not found. Frontend files will not be served." 
+// was appearing because the backend was looking for frontend files that don't 
+// exist in the backend container in this Docker setup.
 
 // Middleware to authorize admin users
 function authorizeAdmin(req, res, next) {

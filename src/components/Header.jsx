@@ -87,6 +87,7 @@ const Header = ({
                   <button 
                     onClick={handleNotificationClick}
                     className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                    aria-label="Notifications"
                   >
                     <BellIcon className="w-5 h-5 text-gray-600" />
                     {unreadNotifications > 0 && (
@@ -139,6 +140,7 @@ const Header = ({
                   <button 
                     onClick={handleProfileClick}
                     className="w-10 h-10 bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center text-white font-semibold"
+                    aria-label="Profil"
                   >
                     {currentUser && currentUser.name.split(' ').map(n => n[0]).join('')}
                   </button>

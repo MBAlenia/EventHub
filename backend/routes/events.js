@@ -15,11 +15,51 @@ const setDependencies = (dbClient, authMiddleware) => {
 
 // Function to define routes after dependencies are set
 const defineRoutes = () => {
-  // Get all events
+  // Get all events with optional filtering
   router.get('/', async (req, res) => {
     try {
-      const getAllEventsQuery = 'SELECT * FROM events';
-      const result = await client.query(getAllEventsQuery);
+      const { search, category, startDate, endDate } = req.query;
+      
+      // Base query
+      let query = 'SELECT * FROM events';
+      const values = [];
+      let conditions = [];
+      
+      // Add search filter
+      if (search) {
+        const searchValue = `%${search}%`;
+        const searchIndex = values.length + 1;
+        conditions.push(`(title ILIKE $${searchIndex} OR description ILIKE $${searchIndex} OR location ILIKE $${searchIndex})`);
+        values.push(searchValue);
+      }
+      
+      // Add category filter
+      if (category && category !== 'all') {
+        const categoryIndex = values.length + 1;
+        conditions.push(`category ILIKE $${categoryIndex}`);
+        values.push(category);
+      }
+      
+      // Add date range filter
+      if (startDate || endDate) {
+        if (startDate) {
+          const startDateIndex = values.length + 1;
+          conditions.push(`date >= $${startDateIndex}`);
+          values.push(startDate);
+        }
+        if (endDate) {
+          const endDateIndex = values.length + 1;
+          conditions.push(`date <= $${endDateIndex}`);
+          values.push(endDate);
+        }
+      }
+      
+      // Add WHERE clause if there are conditions
+      if (conditions.length > 0) {
+        query += ' WHERE ' + conditions.join(' AND ');
+      }
+      
+      const result = await client.query(query, values);
       
       res.json(result.rows);
     } catch (err) {

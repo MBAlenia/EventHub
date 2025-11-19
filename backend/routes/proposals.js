@@ -15,11 +15,30 @@ const setDependencies = (dbClient, authMiddleware) => {
 
 // Function to define routes after dependencies are set
 const defineRoutes = () => {
-  // Get all proposals
+  // Get all proposals with optional filtering
   router.get('/', async (req, res) => {
     try {
-      const getAllProposalsQuery = 'SELECT * FROM proposals';
-      const result = await client.query(getAllProposalsQuery);
+      const { search, category, startDate, endDate } = req.query;
+      
+      // Base query
+      let query = 'SELECT * FROM proposals';
+      const values = [];
+      let conditions = [];
+      
+      // Add search filter
+      if (search) {
+        const searchValue = `%${search}%`;
+        const searchIndex = values.length + 1;
+        conditions.push(`(title ILIKE $${searchIndex} OR description ILIKE $${searchIndex})`);
+        values.push(searchValue);
+      }
+      
+      // Add WHERE clause if there are conditions
+      if (conditions.length > 0) {
+        query += ' WHERE ' + conditions.join(' AND ');
+      }
+      
+      const result = await client.query(query, values);
       
       res.json(result.rows);
     } catch (err) {
