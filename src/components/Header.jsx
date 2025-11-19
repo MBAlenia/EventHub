@@ -14,29 +14,23 @@ const Header = ({
   searchQuery,
   onSearchChange,
   onViewToggle,
-  eventsView,
-  notifications
+  eventsView
 }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-  const [isNotificationMenuOpen, setIsNotificationMenuOpen] = useState(false);
 
   // Function to handle profile icon click
   const handleProfileClick = (e) => {
     e.stopPropagation();
     // Toggle the menu open/close
     setIsProfileMenuOpen(!isProfileMenuOpen);
-    // Close notification menu if open
-    if (isNotificationMenuOpen) setIsNotificationMenuOpen(false);
   };
 
   // Function to handle notification icon click
   const handleNotificationClick = (e) => {
     e.stopPropagation();
-    // Toggle the menu open/close
-    setIsNotificationMenuOpen(!isNotificationMenuOpen);
-    // Close profile menu if open
-    if (isProfileMenuOpen) setIsProfileMenuOpen(false);
+    // Call onShowNotifications to display the notification panel
+    onShowNotifications && onShowNotifications();
   };
 
   // Close menus when clicking outside
@@ -46,17 +40,13 @@ const Header = ({
       if (isProfileMenuOpen && !e.target.closest('.profile-menu')) {
         setIsProfileMenuOpen(false);
       }
-      // Check if click is outside the notification menu
-      if (isNotificationMenuOpen && !e.target.closest('.notification-menu')) {
-        setIsNotificationMenuOpen(false);
-      }
     };
 
     document.addEventListener('click', handleClickOutside);
     return () => {
       document.removeEventListener('click', handleClickOutside);
     };
-  }, [isProfileMenuOpen, isNotificationMenuOpen]);
+  }, [isProfileMenuOpen]);
 
   return (
     <header className="bg-white shadow-sm border-b sticky top-0 z-40">
@@ -83,58 +73,16 @@ const Header = ({
               </button>
             ) : (
               <>
-                <div className="relative notification-menu">
-                  <button 
-                    onClick={handleNotificationClick}
-                    className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    aria-label="Notifications"
-                  >
-                    <BellIcon className="w-5 h-5 text-gray-600" />
-                    {unreadNotifications > 0 && (
-                      <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-                    )}
-                  </button>
-                  {isNotificationMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg py-2 z-50 border border-gray-200">
-                      <div className="px-4 py-2 border-b border-gray-100">
-                        <div className="flex justify-between items-center">
-                          <h3 className="font-medium">Notifications</h3>
-                          <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">
-                            {unreadNotifications} non lues
-                          </span>
-                        </div>
-                      </div>
-                      <div className="max-h-96 overflow-y-auto">
-                        {/* Notification items would go here */}
-                        <div className="px-4 py-3 text-center text-gray-500 text-sm">
-                          Les notifications en temps réel seront affichées ici
-                        </div>
-                      </div>
-                      <div className="px-4 py-2 border-t border-gray-100 flex justify-between">
-                        <button 
-                          onClick={() => {
-                            setIsNotificationMenuOpen(false);
-                            onShowNotifications && onShowNotifications();
-                          }}
-                          className="text-sm text-blue-600 hover:text-blue-800"
-                        >
-                          Voir toutes les notifications
-                        </button>
-                        {onShowNotificationPreferences && (
-                          <button 
-                            onClick={() => {
-                              setIsNotificationMenuOpen(false);
-                              onShowNotificationPreferences();
-                            }}
-                            className="text-sm text-gray-600 hover:text-gray-800"
-                          >
-                            Préférences
-                          </button>
-                        )}
-                      </div>
-                    </div>
+                <button 
+                  onClick={handleNotificationClick}
+                  className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                  aria-label="Notifications"
+                >
+                  <BellIcon className="w-5 h-5 text-gray-600" />
+                  {unreadNotifications > 0 && (
+                    <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
                   )}
-                </div>
+                </button>
                 
                 <div className="relative profile-menu">
                   <button 
