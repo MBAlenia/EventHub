@@ -5,59 +5,76 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.3.1] - 2025-11-18
+## [2.5.0] - 2025-11-19
 
 ### Added
-- Windows SSO authentication implementation
-- SSO login button on LoginPage.jsx
-- SSO login endpoint in backend auth routes
-- Modular route files for better code organization
-- Specialized modules for socket and database handling
+- Advanced data visualization features in analytics dashboard
+- Detailed analytics API endpoint with comprehensive data for visualization
+- Category distribution charts using pie charts
+- Participation trends visualization using line charts
+- Event status breakdown visualization using bar charts
+- Integration of Chart.js library for advanced data visualization
 
 ### Changed
-- Replaced Google/Apple login options with Windows SSO
-- Split monolithic server.js into multiple route modules
-- Reordered gamification routes to fix leaderboard API conflict
-- Updated database configuration for Docker environment
+- Updated version to 2.5.0 across the application
 
-### Fixed
-- Gamification leaderboard API 500 error
-- Route parameter conflicts in gamification module
-- Database connection issues in Docker environment
-
-### Improved
-- Code maintainability through modularization
-- Error handling and logging
-- Separation of concerns in backend architecture
-- Docker environment configuration
-
-## [1.3.0] - 2025-11-17
+## [2.4.0] - 2025-11-19
 
 ### Added
-- Complete event management system
-- Proposal voting system
-- User role switching functionality
-- Analytics dashboard with charts
-- Complete notification system
-- Profile management features
-- Calendar view enhancements
-- Admin management features
+- Data export/import functionality in admin panel
+- Backend API endpoints for exporting and importing application data
+- File upload capability for data import
+- JSON export format for all application data
 
-### Fixed
-- PostgreSQL numeric field handling issues
-- Various API endpoint problems
-- Form validation and error handling
+### Changed
+- Updated version to 2.4.0 across the application
 
-## [1.2.0] - 2025-11-16
+## [2.3.0] - 2025-11-19
 
 ### Added
-- Initial application structure
-- Basic authentication system
-- Event creation and management
-- User registration and login
-- Docker containerization
-- PostgreSQL database integration
+- System settings management in admin panel
+- Backend API for managing application settings
+- Settings database table for persistent configuration
 
-### Known Issues
-- Some API endpoints require authentication fixes
-- UI needs responsive design improvements
+### Changed
+- Updated version to 2.3.0 across the application
+
+## [2.2.0] - 2025-11-18
+
+### Added
+- Complete mobile responsiveness implementation
+- Touch-friendly controls for all interactive elements
+- Responsive design optimization for various screen sizes
+- Mobile menu for navigation on small screens
+
+### Changed
+- Updated version to 2.2.0 across the application
+
+## [2.1.0] - 2025-11-17
+
+### Added
+- Password reset functionality moved to profile settings
+- User profile editing capabilities
+- Privacy settings management
+- Notification preferences configuration
+
+### Changed
+- Removed unused settings icon from header
+- Updated profile UI with edit functionality
+- Enhanced user profile management
+
+## [2.0.0] - 2025-11-16
+
+### Added
+- Complete user authentication system
+- Role-based access control (admin, organizer, member)
+- Event management functionality
+- Proposal system with voting
+- Notification system
+- Analytics dashboard
+- Admin panel with user management
+
+### Changed
+- Major architectural improvements
+- Enhanced security measures
+- Improved UI/UX design

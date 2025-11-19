@@ -207,6 +207,22 @@ const initializeDatabase = async (client) => {
     await client.query(createEventRegistrationsTable);
     console.log('Event registrations table created or already exists.');
     
+    // Create settings table
+    const createSettingsTable = `
+      CREATE TABLE IF NOT EXISTS settings (
+        id SERIAL PRIMARY KEY,
+        app_name VARCHAR(255) DEFAULT 'EventHub',
+        contact_email VARCHAR(255) DEFAULT 'admin@eventhub.com',
+        timezone VARCHAR(255) DEFAULT 'Europe/Paris',
+        proposals_tab_enabled BOOLEAN DEFAULT true,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `;
+    
+    await client.query(createSettingsTable);
+    console.log('Settings table created or already exists.');
+    
     return true;
   } catch (err) {
     console.error('Error initializing database:', err.message);
