@@ -7,6 +7,8 @@ import CreateEventModal from './CreateEventModal';
 import CreateProposalModal from './CreateProposalModal';
 import ProfileModal from './ProfileModal';
 import EventDetailsModal from './EventDetailsModal';
+import NotificationPanel from './NotificationPanel';
+import UserManagementModal from './UserManagementModal';
 import { PlusIcon, SearchIcon, GridIcon, ListIcon, CalendarIcon, UsersIcon, TrendingUpIcon, XIcon, DownloadIcon, UploadIcon, UserPlusIcon, ShieldIcon, EditIcon, TrashIcon, CameraIcon, VideoIcon, FileIcon, LockIcon, UnlockIcon, ThumbsUpIcon, ThumbsDownIcon, MessageSquareIcon, BarChartIcon, PieChartIcon, MenuIcon, ChevronDownIcon, ChevronUpIcon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, AlertCircleIcon, InfoIcon, HelpCircleIcon, HeartIcon, ShareIcon, DollarSignIcon, CheckCircleIcon, ClockIcon, MapPinIcon, FilterIcon, StarIcon, UserIcon, LogInIcon, LogOutIcon, EyeIcon, EyeOffIcon, KeyIcon, MailIcon, PhoneIcon, BriefcaseIcon, CarIcon, UtensilsIcon, AwardIcon } from './Icons';
 
 const EventHub = ({ onLogout }) => {
@@ -28,6 +30,7 @@ const EventHub = ({ onLogout }) => {
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showNotificationPanel, setShowNotificationPanel] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [events, setEvents] = useState([]);
@@ -38,6 +41,8 @@ const EventHub = ({ onLogout }) => {
   const [activeMembers, setActiveMembers] = useState([]);
   const [proposalsForVoting, setProposalsForVoting] = useState([]);
   const [averageSatisfaction, setAverageSatisfaction] = useState(0);
+  const [showUserManagementModal, setShowUserManagementModal] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
 
   // Fetch current user data
   useEffect(() => {
@@ -70,6 +75,72 @@ const EventHub = ({ onLogout }) => {
     
     fetchCurrentUser();
   }, [onLogout]);
+
+  // Handle edit member
+  const handleEditMember = (member) => {
+    // Format member data for the modal
+    const formattedMember = {
+      ...member,
+      interests: member.interests ? (() => {
+        try {
+          return Array.isArray(member.interests) ? member.interests : JSON.parse(member.interests);
+        } catch (e) {
+          return [];
+        }
+      })() : [],
+      availability: member.availability ? (() => {
+        try {
+          return Array.isArray(member.availability) ? member.availability : JSON.parse(member.availability);
+        } catch (e) {
+          return [];
+        }
+      })() : [],
+      dietaryRestrictions: member.dietaryRestrictions ? (() => {
+        try {
+          return Array.isArray(member.dietaryRestrictions) ? member.dietaryRestrictions : JSON.parse(member.dietaryRestrictions);
+        } catch (e) {
+          return [];
+        }
+      })() : [],
+      socialLogins: member.socialLogins ? (() => {
+        try {
+          return Array.isArray(member.socialLogins) ? member.socialLogins : JSON.parse(member.socialLogins);
+        } catch (e) {
+          return [];
+        }
+      })() : [],
+      budgetPreference: member.budgetpreference || member.budgetPreference,
+      joinDate: member.joindate || member.joinDate,
+      profileVisibility: member.profilevisibility || member.profileVisibility,
+      contactSharing: member.contactsharing !== undefined ? member.contactsharing : member.contactSharing,
+      participationHistory: member.participationhistory !== undefined ? member.participationhistory : member.participationHistory,
+      twoFactorEnabled: member.twofactorenabled !== undefined ? member.twofactorenabled : member.twoFactorEnabled
+    };
+    setSelectedUser(formattedMember);
+    setShowUserManagementModal(true);
+  };
+
+  // Handle delete member
+  const handleDeleteMember = async (memberId) => {
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce membre ?')) {
+      try {
+        await api.usersAPI.deleteUser(memberId);
+        // Refresh members list
+        const membersData = await api.usersAPI.getAllUsers();
+        // Add lastActivity field to each member for display
+        const membersWithActivity = membersData.map(member => ({
+          ...member,
+          lastActivity: member.updatedat || member.createdat || new Date().toISOString()
+        }));
+        setMembers(membersWithActivity);
+        setActiveMembers(membersWithActivity);
+        alert('Membre supprimé avec succès');
+      } catch (err) {
+        console.error('Error deleting member:', err);
+        alert('Erreur lors de la suppression du membre');
+      }
+    }
+  };
 
   // Fetch data from API
   useEffect(() => {
@@ -119,8 +190,13 @@ const EventHub = ({ onLogout }) => {
       if (currentUser && userRole === 'admin') {
         try {
           const membersData = await api.usersAPI.getAllUsers();
-          setMembers(membersData);
-          setActiveMembers(membersData);
+          // Add lastActivity field to each member for display
+          const membersWithActivity = membersData.map(member => ({
+            ...member,
+            lastActivity: member.updatedat || member.createdat || new Date().toISOString()
+          }));
+          setMembers(membersWithActivity);
+          setActiveMembers(membersWithActivity);
         } catch (err) {
           console.error('Error fetching members data:', err);
         }
@@ -477,6 +553,56 @@ const EventHub = ({ onLogout }) => {
           onClose={() => setShowEventDetails(false)}
         />
       )}
+      
+      {/* User Management Modal */}
+      {showUserManagementModal && (
+        <UserManagementModal
+          user={selectedUser}
+          onClose={() => {
+            setShowUserManagementModal(false);
+            setSelectedUser(null);
+          }}
+          onSave={async (userData) => {
+            try {
+              if (selectedUser && selectedUser.id) {
+                // Update existing user
+                await api.usersAPI.updateUser(selectedUser.id, userData);
+              } else {
+                // Create new user
+                await api.usersAPI.createUser(userData);
+              }
+              
+              // Refresh members list
+              const membersData = await api.usersAPI.getAllUsers();
+              // Add lastActivity field to each member for display
+              const membersWithActivity = membersData.map(member => ({
+                ...member,
+                lastActivity: member.updatedat || member.createdat || new Date().toISOString()
+              }));
+              setMembers(membersWithActivity);
+              setActiveMembers(membersWithActivity);
+              
+              setShowUserManagementModal(false);
+              setSelectedUser(null);
+              alert('Utilisateur enregistré avec succès');
+            } catch (err) {
+              console.error('Error saving user:', err);
+              alert('Erreur lors de l\'enregistrement de l\'utilisateur');
+            }
+          }}
+        />
+      )}
+      
+      {/* Notification Panel */}
+      {showNotificationPanel && (
+        <NotificationPanel
+          currentUser={currentUser}
+          notifications={notifications}
+          setNotifications={setNotifications}
+          setUnreadNotifications={setUnreadNotifications}
+          onClose={() => setShowNotificationPanel(false)}
+        />
+      )}
 
       {/* Header */}
       <Header
@@ -484,7 +610,7 @@ const EventHub = ({ onLogout }) => {
         userRole={userRole}
         setUserRole={setUserRole}
         unreadNotifications={unreadNotifications}
-        onShowNotifications={() => setShowNotifications(!showNotifications)}
+        onShowNotifications={() => setShowNotificationPanel(true)}
         onShowProfile={() => setShowProfileModal(true)}
         onShowSettings={() => {}}
         onLogout={onLogout}
@@ -493,6 +619,7 @@ const EventHub = ({ onLogout }) => {
         onSearchChange={setSearchQuery}
         onViewToggle={() => setEventsView(eventsView === 'grid' ? 'list' : 'grid')}
         eventsView={eventsView}
+        notifications={notifications}
       />
 
       {/* Navigation Tabs */}
@@ -1115,7 +1242,13 @@ const EventHub = ({ onLogout }) => {
                   />
                 </div>
                 
-                <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                <button 
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  onClick={() => {
+                    setSelectedUser(null);
+                    setShowUserManagementModal(true);
+                  }}
+                >
                   <UserPlusIcon className="w-4 h-4" />
                   <span>Ajouter un membre</span>
                 </button>
@@ -1137,6 +1270,9 @@ const EventHub = ({ onLogout }) => {
                     </th>
                     <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Date d'adhésion
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Dernière activité
                     </th>
                     <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Actions
@@ -1171,11 +1307,24 @@ const EventHub = ({ onLogout }) => {
                         {member.department}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {new Date(member.joindate).toLocaleDateString('fr-FR')}
+                        {member.joindate ? new Date(member.joindate).toLocaleDateString('fr-FR') : 'N/A'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {member.lastActivity ? new Date(member.lastActivity).toLocaleDateString('fr-FR') : 'N/A'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <button className="text-blue-600 hover:text-blue-900 mr-3">Modifier</button>
-                        <button className="text-red-600 hover:text-red-900">Supprimer</button>
+                        <button 
+                          className="text-blue-600 hover:text-blue-900 mr-3"
+                          onClick={() => handleEditMember(member)}
+                        >
+                          Modifier
+                        </button>
+                        <button 
+                          className="text-red-600 hover:text-red-900"
+                          onClick={() => handleDeleteMember(member.id)}
+                        >
+                          Supprimer
+                        </button>
                       </td>
                     </tr>
                   ))}

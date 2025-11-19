@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { XIcon, MailIcon, PhoneIcon, CalendarIcon, MapPinIcon, BriefcaseIcon, DollarSignIcon } from './Icons';
+import { formatDateForInput } from '../utils/dateUtils';
 
 const ProfileEditModal = ({ user, onClose, onSave }) => {
   const [formData, setFormData] = useState({
@@ -26,7 +27,7 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
         name: user.name || '',
         email: user.email || '',
         phone: user.phone || '',
-        joinDate: user.joinDate || '',
+        joinDate: user.joinDate ? formatDateForInput(user.joinDate) : '',
         location: user.location || '',
         department: user.department || '',
         position: user.position || '',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { SearchIcon, GridIcon, ListIcon, PlusIcon, CalendarIcon, UsersIcon, TrendingUpIcon, StarIcon, DollarSignIcon, HeartIcon, MapPinIcon, BriefcaseIcon } from './Icons';
+// Note: EventCard is imported but not used, we're using LocalEventCard instead
 import EventCard from './EventCard';
 
 const EventsTab = ({ 
@@ -16,7 +17,13 @@ const EventsTab = ({
   userRole,
   isProposalsTabEnabled,
   setSelectedEvent,
-  setShowEventDetails
+  setShowEventDetails,
+  selectedCategory,
+  setSelectedCategory,
+  startDateFilter,
+  setStartDateFilter,
+  endDateFilter,
+  setEndDateFilter
 }) => {
   // Event status badge component
   const EventStatusBadge = ({ status }) => {
@@ -70,7 +77,7 @@ const EventsTab = ({
               </p>
             </div>
           </div>
-          <button className="text-gray-400 hover:text-red-500 transition-colors">
+          <button className="p-3 text-gray-400 hover:text-red-500 transition-colors" aria-label="Ajouter aux favoris">
             <HeartIcon />
           </button>
         </div>
@@ -138,14 +145,14 @@ const EventsTab = ({
                   ? `${event.votes} votes` 
                   : '0 votes'}
             </span>
-            <button className="ml-2 px-3 py-1 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors">
+            <button className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors">
               👍 Voter
             </button>
           </div>
           
           {!isProposal && (
             <button 
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={`px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
                 event.status === 'confirmed' || event.status === 'open' 
                   ? 'bg-blue-600 text-white hover:bg-blue-700' 
                   : event.status === 'full' 
@@ -165,7 +172,7 @@ const EventsTab = ({
           
           {isProposal && (
             <button 
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+              className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
               onClick={() => {
                 setSelectedEvent(event);
                 setShowEventDetails(true);
@@ -188,7 +195,7 @@ const EventsTab = ({
         </div>
         
         <div className="flex flex-wrap gap-3">
-          <div className="relative">
+          <div className="relative flex-1 min-w-[200px]">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <SearchIcon className="h-4 w-4 text-gray-400" />
             </div>
@@ -202,16 +209,50 @@ const EventsTab = ({
             />
           </div>
           
+          {/* Category Filter Dropdown */}
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
+          >
+            <option value="all">Toutes les catégories</option>
+            <option value="sport">Sport</option>
+            <option value="culture">Culture</option>
+            <option value="technology">Technologie</option>
+            <option value="social">Social</option>
+            <option value="outdoor">Plein air</option>
+            <option value="workshop">Atelier</option>
+          </select>
+          
+          {/* Date Range Filter */}
+          <div className="flex items-center gap-2 flex-nowrap">
+            <input
+              type="date"
+              value={startDateFilter}
+              onChange={(e) => setStartDateFilter(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
+            />
+            <span className="text-gray-500 hidden sm:inline">à</span>
+            <input
+              type="date"
+              value={endDateFilter}
+              onChange={(e) => setEndDateFilter(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
+            />
+          </div>
+          
           <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
             <button
               onClick={() => setEventsView('grid')}
               className={`p-2 rounded-md ${eventsView === 'grid' ? 'bg-white shadow-sm' : ''}`}
+              aria-label="Vue grille"
             >
               <GridIcon className="w-4 h-4" />
             </button>
             <button
               onClick={() => setEventsView('list')}
               className={`p-2 rounded-md ${eventsView === 'list' ? 'bg-white shadow-sm' : ''}`}
+              aria-label="Vue liste"
             >
               <ListIcon className="w-4 h-4" />
             </button>
@@ -219,10 +260,11 @@ const EventsTab = ({
           
           <button 
             onClick={() => setShowCreateEventModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
           >
             <PlusIcon className="w-4 h-4" />
-            <span>Créer un événement</span>
+            <span className="hidden sm:inline">Créer un événement</span>
+            <span className="sm:hidden">Créer</span>
           </button>
         </div>
       </div>

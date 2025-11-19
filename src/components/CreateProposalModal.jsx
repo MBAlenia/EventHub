@@ -35,6 +35,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
             <button 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
+              aria-label="Fermer"
             >
               <XIcon />
             </button>

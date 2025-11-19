@@ -1,5 +1,5 @@
 import React from 'react';
-import { SearchIcon, PlusIcon, CalendarIcon, UsersIcon, DollarSignIcon, TrendingUpIcon } from './Icons';
+import { SearchIcon, PlusIcon, CalendarIcon, UsersIcon, DollarSignIcon, TrendingUpIcon, BriefcaseIcon } from './Icons';
 
 const ProposalsTab = ({ 
   proposals, 
@@ -7,8 +7,39 @@ const ProposalsTab = ({
   setSearchQuery, 
   setShowNewProposalModal,
   setSelectedEvent,
-  setShowEventDetails
+  setShowEventDetails,
+  selectedCategory,
+  setSelectedCategory,
+  startDateFilter,
+  setStartDateFilter,
+  endDateFilter,
+  setEndDateFilter
 }) => {
+  // Filter proposals based on search query, category, and date range
+  const filterProposals = (proposals) => {
+    return proposals.filter(proposal => {
+      // Search query filter
+      const matchesSearch = !searchQuery || 
+        proposal.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (proposal.description && proposal.description.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      // Category filter (if proposal has a category field)
+      const matchesCategory = selectedCategory === 'all' || 
+        (proposal.category && proposal.category.toLowerCase() === selectedCategory.toLowerCase());
+      
+      // For proposals, we'll use the proposeddates field for date filtering
+      // This is a simplified approach since proposeddates might be a string
+      const matchesDate = (!startDateFilter && !endDateFilter) || 
+        (proposal.proposeddates && proposal.proposeddates.includes(startDateFilter)) ||
+        (proposal.proposeddates && proposal.proposeddates.includes(endDateFilter));
+      
+      return matchesSearch && matchesCategory && matchesDate;
+    });
+  };
+
+  // Get filtered proposals
+  const filteredProposals = filterProposals(proposals);
+
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
@@ -18,7 +49,7 @@ const ProposalsTab = ({
         </div>
         
         <div className="flex flex-wrap gap-3">
-          <div className="relative">
+          <div className="relative flex-1 min-w-[200px]">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
               <SearchIcon className="h-4 w-4 text-gray-400" />
             </div>
@@ -32,18 +63,51 @@ const ProposalsTab = ({
             />
           </div>
           
+          {/* Category Filter Dropdown */}
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
+          >
+            <option value="all">Toutes les catégories</option>
+            <option value="sport">Sport</option>
+            <option value="culture">Culture</option>
+            <option value="technology">Technologie</option>
+            <option value="social">Social</option>
+            <option value="outdoor">Plein air</option>
+            <option value="workshop">Atelier</option>
+          </select>
+          
+          {/* Date Range Filter */}
+          <div className="flex items-center gap-2 flex-nowrap">
+            <input
+              type="date"
+              value={startDateFilter}
+              onChange={(e) => setStartDateFilter(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
+            />
+            <span className="text-gray-500 hidden sm:inline">à</span>
+            <input
+              type="date"
+              value={endDateFilter}
+              onChange={(e) => setEndDateFilter(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
+            />
+          </div>
+          
           <button 
             onClick={() => setShowNewProposalModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
           >
             <PlusIcon className="w-4 h-4" />
-            <span>Nouvelle proposition</span>
+            <span className="hidden sm:inline">Nouvelle proposition</span>
+            <span className="sm:hidden">Nouvelle</span>
           </button>
         </div>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {proposals.map(proposal => (
+        {filteredProposals.map(proposal => (
           <div key={proposal.id} className="bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden border border-gray-100">
             <div className="p-6">
               <div className="flex items-start justify-between mb-4">
@@ -83,6 +147,10 @@ const ProposalsTab = ({
                   <span className="text-sm">
                     Budget estimé: {proposal.estimatedbudget}€
                   </span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-700">
+                  <BriefcaseIcon className="w-4 h-4 text-purple-500" />
+                  <span className="text-sm">{proposal.category || ''}</span>
                 </div>
               </div>
 

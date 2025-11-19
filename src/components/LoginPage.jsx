@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { MailIcon, LockIcon, EyeIcon, EyeOffIcon } from './Icons';
 import { authAPI } from '../api';
+import RegistrationModal from './RegistrationModal';
 
 const LoginPage = ({ onLoginSuccess }) => {
   const [loginForm, setLoginForm] = useState({ email: '', password: '', rememberMe: false });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [showRegistration, setShowRegistration] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -122,6 +124,7 @@ const LoginPage = ({ onLoginSuccess }) => {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                    aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
                   >
                     {showPassword ? (
                       <EyeOffIcon className="h-5 w-5 text-gray-400" />
@@ -191,13 +194,29 @@ const LoginPage = ({ onLoginSuccess }) => {
           <div className="mt-8 text-center">
             <p className="text-sm text-gray-600">
               Vous n'avez pas de compte?{' '}
-              <a href="#" className="font-medium text-blue-600 hover:text-blue-500">
+              <button 
+                type="button"
+                onClick={() => setShowRegistration(true)}
+                className="font-medium text-blue-600 hover:text-blue-500"
+              >
                 S'inscrire
-              </a>
+              </button>
             </p>
           </div>
         </div>
       </div>
+      
+      {showRegistration && (
+        <RegistrationModal 
+          onClose={(user) => {
+            setShowRegistration(false);
+            if (user) {
+              onLoginSuccess(user);
+            }
+          }}
+          onLoginClick={() => setShowRegistration(false)}
+        />
+      )}
     </div>
   );
 };

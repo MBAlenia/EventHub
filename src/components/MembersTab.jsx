@@ -1,8 +1,25 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { SearchIcon, UsersIcon, ShieldIcon, EditIcon, TrashIcon } from './Icons';
+import UserEditModal from './UserEditModal';
+import UserCreateModal from './UserCreateModal';
 
-const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
+const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDeleteMember, onCreateMember }) => {
   const [selectedMembers, setSelectedMembers] = useState([]);
+  const [editingMember, setEditingMember] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+
+  // Filter members based on search query
+  const filteredMembers = useMemo(() => {
+    if (!searchQuery) return members;
+    
+    const query = searchQuery.toLowerCase();
+    return members.filter(member => 
+      member.name.toLowerCase().includes(query) || 
+      member.email.toLowerCase().includes(query) ||
+      (member.department && member.department.toLowerCase().includes(query)) ||
+      member.role.toLowerCase().includes(query)
+    );
+  }, [members, searchQuery]);
 
   const handleSelectMember = (memberId) => {
     if (selectedMembers.includes(memberId)) {
@@ -13,10 +30,40 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
   };
 
   const handleSelectAll = () => {
-    if (selectedMembers.length === members.length) {
+    if (selectedMembers.length === filteredMembers.length) {
       setSelectedMembers([]);
     } else {
-      setSelectedMembers(members.map(member => member.id));
+      setSelectedMembers(filteredMembers.map(member => member.id));
+    }
+  };
+
+  const handleEditMember = (member) => {
+    setEditingMember(member);
+  };
+
+  const handleDeleteMember = (member) => {
+    if (window.confirm(`Êtes-vous sûr de vouloir supprimer l'utilisateur ${member.name} (${member.email}) ?`)) {
+      onDeleteMember(member.id);
+    }
+  };
+
+  const handleSaveMember = async (updatedMemberData) => {
+    try {
+      await onUpdateMember(editingMember.id, updatedMemberData);
+      setEditingMember(null);
+    } catch (error) {
+      console.error('Error saving member:', error);
+      alert('Erreur lors de l\'enregistrement du membre: ' + error.message);
+    }
+  };
+
+  const handleCreateMember = async (newMemberData) => {
+    try {
+      await onCreateMember(newMemberData);
+      setShowCreateModal(false);
+    } catch (error) {
+      console.error('Error creating member:', error);
+      alert('Erreur lors de la création du membre: ' + error.message);
     }
   };
 
@@ -31,7 +78,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
         <div className="flex flex-wrap gap-3">
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <SearchIcon className="h-4 w-4 text-gray-400" />
+              <SearchIcon className="h-4 w-4 text-gray-400" aria-hidden="true" />
             </div>
             <input
               type="text"
@@ -43,8 +90,12 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
             />
           </div>
           
-          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-            <UsersIcon className="w-4 h-4" />
+          <button 
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" 
+            aria-label="Ajouter un membre"
+            onClick={() => setShowCreateModal(true)}
+          >
+            <UsersIcon className="w-4 h-4" aria-hidden="true" />
             <span>Ajouter un membre</span>
           </button>
         </div>
@@ -57,7 +108,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
               <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 <input
                   type="checkbox"
-                  checked={selectedMembers.length === members.length && members.length > 0}
+                  checked={selectedMembers.length === filteredMembers.length && filteredMembers.length > 0}
                   onChange={handleSelectAll}
                   className="h-4 w-4 text-blue-600 rounded"
                 />
@@ -80,7 +131,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {members.map(member => (
+            {filteredMembers.map(member => (
               <tr key={member.id} className="hover:bg-gray-50">
                 <td className="px-6 py-4 whitespace-nowrap">
                   <input
@@ -112,20 +163,34 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {new Date(member.lastActivity).toLocaleDateString('fr-FR')}
+                  {member.lastActivity ? new Date(member.lastActivity).toLocaleDateString('fr-FR') : 'N/A'}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                  <button className="text-blue-600 hover:text-blue-900 mr-3">
-                    <EditIcon className="w-4 h-4" />
+                  <button 
+                    className="text-blue-600 hover:text-blue-900 mr-3" 
+                    aria-label="Modifier"
+                    onClick={() => handleEditMember(member)}
+                  >
+                    <EditIcon className="w-4 h-4" aria-hidden="true" />
                   </button>
-                  <button className="text-red-600 hover:text-red-900">
-                    <TrashIcon className="w-4 h-4" />
+                  <button 
+                    className="text-red-600 hover:text-red-900" 
+                    aria-label="Supprimer"
+                    onClick={() => handleDeleteMember(member)}
+                  >
+                    <TrashIcon className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        
+        {filteredMembers.length === 0 && (
+          <div className="text-center py-12">
+            <p className="text-gray-500">Aucun membre trouvé</p>
+          </div>
+        )}
       </div>
       
       {selectedMembers.length > 0 && (
@@ -142,6 +207,21 @@ const MembersTab = ({ members, searchQuery, setSearchQuery }) => {
             </button>
           </div>
         </div>
+      )}
+
+      {editingMember && (
+        <UserEditModal
+          user={editingMember}
+          onClose={() => setEditingMember(null)}
+          onSave={handleSaveMember}
+        />
+      )}
+      
+      {showCreateModal && (
+        <UserCreateModal
+          onClose={() => setShowCreateModal(false)}
+          onCreate={handleCreateMember}
+        />
       )}
     </div>
   );

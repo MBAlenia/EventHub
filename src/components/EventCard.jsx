@@ -26,7 +26,7 @@ const EventCard = ({ event, isProposal = false, onLike, onShare, onViewDetails }
             </div>
             <div>
               <h3 className="text-xl font-bold text-gray-900 mb-1">{event.title}</h3>
-              <div className="flex items-center gap-4 text-sm text-gray-600 mb-3">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600 mb-3">
                 <div className="flex items-center gap-1">
                   <CalendarIcon />
                   <span>{formatDate(event.date)}</span>
@@ -36,7 +36,7 @@ const EventCard = ({ event, isProposal = false, onLike, onShare, onViewDetails }
                   <span>{formatTime(event.time)}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-4 text-sm text-gray-600">
+              <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
                 <div className="flex items-center gap-1">
                   <MapPinIcon />
                   <span>{event.location}</span>
@@ -56,13 +56,15 @@ const EventCard = ({ event, isProposal = false, onLike, onShare, onViewDetails }
           <div className="flex flex-col items-end gap-2">
             <button 
               onClick={() => onLike && onLike(event.id)}
-              className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+              className="p-3 rounded-full hover:bg-gray-100 transition-colors"
+              aria-label="Aimer"
             >
               <HeartIcon />
             </button>
             <button 
               onClick={() => onShare && onShare(event)}
-              className="p-2 rounded-full hover:bg-gray-100 transition-colors"
+              className="p-3 rounded-full hover:bg-gray-100 transition-colors"
+              aria-label="Partager"
             >
               <ShareIcon />
             </button>
@@ -72,7 +74,7 @@ const EventCard = ({ event, isProposal = false, onLike, onShare, onViewDetails }
         <p className="text-gray-700 mb-4">{event.description}</p>
         
         <div className="flex justify-between items-center">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {event.tags && event.tags.map((tag, index) => (
               <span key={index} className="px-3 py-1 bg-blue-100 text-blue-800 text-xs font-medium rounded-full">
                 {tag}
@@ -82,7 +84,7 @@ const EventCard = ({ event, isProposal = false, onLike, onShare, onViewDetails }
           
           <button 
             onClick={() => onViewDetails && onViewDetails(event)}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+            className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
           >
             {isProposal ? 'Voir la proposition' : 'Voir les détails'}
           </button>

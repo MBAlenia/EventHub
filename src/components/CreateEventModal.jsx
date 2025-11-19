@@ -132,6 +132,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
               disabled={isSubmitting}
+              aria-label="Fermer"
             >
               <XIcon />
             </button>
