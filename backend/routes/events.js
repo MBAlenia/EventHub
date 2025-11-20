@@ -535,6 +535,58 @@ const defineRoutes = () => {
       res.status(500).json({ error: 'Internal server error' });
     }
   });
+  
+  // Vote for an event
+  router.post('/:id/vote', authenticateToken, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { userId } = req.body;
+      
+      // Check if the event exists
+      const getEventQuery = 'SELECT * FROM events WHERE id = $1';
+      const getEventResult = await client.query(getEventQuery, [id]);
+      
+      if (getEventResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Event not found' });
+      }
+      
+      const event = getEventResult.rows[0];
+      
+      // Check if user has already voted for this event
+      const checkVoteQuery = 'SELECT * FROM event_votes WHERE event_id = $1 AND user_id = $2';
+      const voteResult = await client.query(checkVoteQuery, [id, userId]);
+      
+      if (voteResult.rows.length > 0) {
+        return res.status(400).json({ error: 'User has already voted for this event' });
+      }
+      
+      // Record the vote
+      const insertVoteQuery = `
+        INSERT INTO event_votes (event_id, user_id, created_at)
+        VALUES ($1, $2, $3)
+        RETURNING *
+      `;
+      
+      await client.query(insertVoteQuery, [id, userId, new Date().toISOString()]);
+      
+      // Update the event's vote count
+      const updateVotesQuery = 'UPDATE events SET votes = votes + 1 WHERE id = $1';
+      await client.query(updateVotesQuery, [id]);
+      
+      // Get updated event
+      const updatedEventResult = await client.query(getEventQuery, [id]);
+      const updatedEvent = updatedEventResult.rows[0];
+      
+      res.json({ 
+        success: true, 
+        message: 'Vote recorded successfully',
+        event: updatedEvent
+      });
+    } catch (err) {
+      console.error('Vote for event error:', err);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
 };
 
 module.exports = { 

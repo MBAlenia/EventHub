@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { SearchIcon, GridIcon, ListIcon, HeartIcon, MapPinIcon, UsersIcon, CalendarIcon, DollarSignIcon, TrendingUpIcon, BriefcaseIcon } from './Icons';
-import EventCard from './EventCard';
+import api from '../api';
 
 const MyEventsTab = ({ 
   events, 
@@ -15,8 +15,32 @@ const MyEventsTab = ({
   startDateFilter,
   setStartDateFilter,
   endDateFilter,
-  setEndDateFilter
+  setEndDateFilter,
+  currentUser,
+  setEvents
 }) => {
+  const [userEvents, setUserEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Load user's events when component mounts or currentUser changes
+  useEffect(() => {
+    const loadUserEvents = async () => {
+      if (currentUser) {
+        try {
+          setLoading(true);
+          const userEventsData = await api.eventsAPI.getUserEvents(currentUser.id);
+          setUserEvents(userEventsData);
+        } catch (error) {
+          console.error('Error loading user events:', error);
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadUserEvents();
+  }, [currentUser]);
+
   // Event status badge component
   const EventStatusBadge = ({ status }) => {
     const statusConfig = {
@@ -41,6 +65,31 @@ const MyEventsTab = ({
       </span>
     );
   };
+
+  // Filter events based on search query, category, and date range
+  const filterEvents = (events) => {
+    return events.filter(event => {
+      // Search query filter
+      const matchesSearch = !searchQuery || 
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (event.description && event.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (event.location && event.location.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      // Category filter
+      const matchesCategory = selectedCategory === 'all' || 
+        (event.category && event.category.toLowerCase() === selectedCategory.toLowerCase());
+      
+      // Date range filter
+      const eventDate = new Date(event.date);
+      const matchesStartDate = !startDateFilter || eventDate >= new Date(startDateFilter);
+      const matchesEndDate = !endDateFilter || eventDate <= new Date(endDateFilter);
+      
+      return matchesSearch && matchesCategory && matchesStartDate && matchesEndDate;
+    });
+  };
+
+  // Get filtered user events
+  const filteredUserEvents = filterEvents(userEvents);
 
   // Local EventCard component with voting functionality
   const LocalEventCard = ({ event, isProposal = false }) => (
@@ -69,7 +118,37 @@ const MyEventsTab = ({
               </p>
             </div>
           </div>
-          <button className="p-3 text-gray-400 hover:text-red-500 transition-colors" aria-label="Ajouter aux favoris">
+          <button 
+            className="p-3 text-gray-400 hover:text-red-500 transition-colors" 
+            aria-label="Ajouter aux favoris"
+            onClick={async () => {
+              if (currentUser) {
+                try {
+                  await api.eventsAPI.addToFavorites(event.id, currentUser.id);
+                  
+                  // Create a notification
+                  try {
+                    await api.notificationsAPI.createNotification({
+                      userId: currentUser.id,
+                      title: 'Ajouté aux favoris',
+                      message: `L'événement \"${event.title}\" a été ajouté à vos favoris.`,
+                      type: 'success',
+                      timestamp: new Date().toISOString()
+                    });
+                  } catch (notificationError) {
+                    console.error('Error creating notification:', notificationError);
+                  }
+                  
+                  alert('Événement ajouté aux favoris!');
+                } catch (error) {
+                  console.error('Error adding to favorites:', error);
+                  alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
+                }
+              } else {
+                alert('Vous devez être connecté pour ajouter aux favoris.');
+              }
+            }}
+          >
             <HeartIcon />
           </button>
         </div>
@@ -137,7 +216,41 @@ const MyEventsTab = ({
                   ? `${event.votes} votes` 
                   : '0 votes'}
             </span>
-            <button className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors">
+            <button 
+              className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
+              onClick={async () => {
+                if (currentUser) {
+                  try {
+                    await api.eventsAPI.voteForEvent(event.id, currentUser.id);
+                    // Update the event's vote count locally
+                    const updatedEvents = userEvents.map(e => 
+                      e.id === event.id ? {...e, votes: (e.votes || 0) + 1} : e
+                    );
+                    setUserEvents(updatedEvents);
+                    
+                    // Create a notification
+                    try {
+                      await api.notificationsAPI.createNotification({
+                        userId: currentUser.id,
+                        title: 'Vote enregistré',
+                        message: `Votre vote pour l'événement \"${event.title}\" a été enregistré avec succès.`,
+                        type: 'success',
+                        timestamp: new Date().toISOString()
+                      });
+                    } catch (notificationError) {
+                      console.error('Error creating notification:', notificationError);
+                    }
+                    
+                    alert('Vote enregistré avec succès!');
+                  } catch (error) {
+                    console.error('Error voting for event:', error);
+                    alert('Erreur lors du vote: ' + error.message);
+                  }
+                } else {
+                  alert('Vous devez être connecté pour voter.');
+                }
+              }}
+            >
               👍 Voter
             </button>
           </div>
@@ -252,96 +365,117 @@ const MyEventsTab = ({
         </div>
       </div>
       
-      {eventsView === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {/* For now, show all events as my events. In a real app, this would be filtered by user participation */}
-          {events.map(event => (
-            <LocalEventCard 
-              key={event.id} 
-              event={event} 
-              isProposal={false}
-            />
-          ))}
+      {loading ? (
+        <div className="flex justify-center items-center h-64">
+          <div className="text-gray-500">Chargement de vos événements...</div>
         </div>
       ) : (
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Événement
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Lieu
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Participants
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Budget
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Statut
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {events.map(event => (
-                <tr key={event.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="text-2xl mr-3">
-                        {event.image || '🌲'}
-                      </div>
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">{event.title}</div>
-                        <div className="text-sm text-gray-500">par {event.organizer}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(event.date).toLocaleDateString('fr-FR')}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {event.location}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{event.participants}/{event.maxparticipants}</div>
-                    <div className="w-24 bg-gray-200 rounded-full h-1.5">
-                      <div 
-                        className="bg-green-500 h-1.5 rounded-full"
-                        style={{ width: `${(event.participants / event.maxparticipants) * 100}%` }}
-                      ></div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {event.budget}€
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <EventStatusBadge status={event.status} />
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button 
-                      onClick={() => {
-                        setSelectedEvent(event);
-                        setShowEventDetails(true);
-                      }}
-                      className="text-blue-600 hover:text-blue-900"
-                    >
-                      Voir
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          {eventsView === 'grid' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredUserEvents.length > 0 ? (
+                filteredUserEvents.map(event => (
+                  <LocalEventCard 
+                    key={event.id} 
+                    event={event} 
+                    isProposal={false}
+                  />
+                ))
+              ) : (
+                <div className="col-span-full text-center py-12">
+                  <p className="text-gray-500">Vous n'êtes inscrit à aucun événement pour le moment.</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Événement
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Lieu
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Participants
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Budget
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Statut
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {filteredUserEvents.length > 0 ? (
+                    filteredUserEvents.map(event => (
+                      <tr key={event.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex items-center">
+                            <div className="text-2xl mr-3">
+                              {event.image || '🌲'}
+                            </div>
+                            <div>
+                              <div className="text-sm font-medium text-gray-900">{event.title}</div>
+                              <div className="text-sm text-gray-500">par {event.organizer}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {new Date(event.date).toLocaleDateString('fr-FR')}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {event.location}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{event.participants}/{event.maxparticipants}</div>
+                          <div className="w-24 bg-gray-200 rounded-full h-1.5">
+                            <div 
+                              className="bg-green-500 h-1.5 rounded-full"
+                              style={{ width: `${(event.participants / event.maxparticipants) * 100}%` }}
+                            ></div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {event.budget}€
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <EventStatusBadge status={event.status} />
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <button 
+                            onClick={() => {
+                              setSelectedEvent(event);
+                              setShowEventDetails(true);
+                            }}
+                            className="text-blue-600 hover:text-blue-900"
+                          >
+                            Voir
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="7" className="px-6 py-4 text-center text-gray-500">
+                        Vous n'êtes inscrit à aucun événement pour le moment.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

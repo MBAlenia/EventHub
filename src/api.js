@@ -236,6 +236,19 @@ export const eventsAPI = {
       }, 500);
     });
   },
+  
+  // Vote for an event
+  voteForEvent: async (eventId, userId) => {
+    return apiRequest(`/events/${eventId}/vote`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+  
+  // Get events for a specific user
+  getUserEvents: async (userId) => {
+    return apiRequest(`/event-registrations/user/${userId}/events`);
+  },
 };
 
 // Proposals API
@@ -307,6 +320,14 @@ export const notificationsAPI = {
     return apiRequest(`/notifications/preferences/${eventType}`, {
       method: 'PUT',
       body: JSON.stringify(preferences),
+    });
+  },
+  
+  // Create a notification
+  createNotification: async (notificationData) => {
+    return apiRequest('/notifications', {
+      method: 'POST',
+      body: JSON.stringify(notificationData),
     });
   },
 };

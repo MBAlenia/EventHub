@@ -207,6 +207,22 @@ const initializeDatabase = async (client) => {
     await client.query(createEventRegistrationsTable);
     console.log('Event registrations table created or already exists.');
     
+    // Create event_votes table
+    const createEventVotesTable = `
+      CREATE TABLE IF NOT EXISTS event_votes (
+        id SERIAL PRIMARY KEY,
+        event_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        UNIQUE(event_id, user_id)
+      )
+    `;
+    
+    await client.query(createEventVotesTable);
+    console.log('Event votes table created or already exists.');
+    
     // Create settings table
     const createSettingsTable = `
       CREATE TABLE IF NOT EXISTS settings (

@@ -1,5 +1,18 @@
 # EventHub - Version History
 
+## v2.7.1 (November 20, 2025)
+### Added
+- Fixed build error by properly destructuring changeLanguage from useTranslation hook
+- Added NotificationPanel component for managing user notifications
+- Implemented language change functionality in user profile settings
+- Enhanced event filtering with search, category, and date range filters
+
+### Fixed
+- Resolved "changeLanguage is not defined" build error
+- Fixed event registration and unregistration alerts to use translations
+- Fixed event cancellation and deletion confirmation dialogs to use translations
+- Fixed profile update error messages to use translations
+
 ## v2.7.0 (November 19, 2025)
 ### Added
 - Header style reverted to traditional design while maintaining functionality

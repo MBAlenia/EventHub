@@ -1,7 +1,8 @@
 import React from 'react';
 import { XIcon, CalendarIcon, MapPinIcon, UsersIcon, DollarSignIcon, CheckCircleIcon, StarIcon, ShareIcon, HeartIcon, TrendingUpIcon } from './Icons';
+import api from '../api';
 
-const EventDetailsModal = ({ event, onClose, userRole, onRegister, onModify, onCancel, onDelete, onManageParticipants }) => {
+const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, onModify, onCancel, onDelete, onManageParticipants }) => {
   if (!event) return null;
   
   // Check if user is admin
@@ -107,20 +108,30 @@ const EventDetailsModal = ({ event, onClose, userRole, onRegister, onModify, onC
   
   // Function to add event to favorites
   const addToFavorites = async () => {
-    try {
-      // In a real implementation, this would call an API to save the favorite
-      // For now, we'll use localStorage to simulate the feature
-      const favorites = JSON.parse(localStorage.getItem('eventFavorites') || '[]');
-      if (!favorites.includes(event.id)) {
-        favorites.push(event.id);
-        localStorage.setItem('eventFavorites', JSON.stringify(favorites));
+    if (currentUser) {
+      try {
+        await api.eventsAPI.addToFavorites(event.id, currentUser.id);
+        
+        // Create a notification
+        try {
+          await api.notificationsAPI.createNotification({
+            userId: currentUser.id,
+            title: 'Ajouté aux favoris',
+            message: `L'événement \"${event.title}\" a été ajouté à vos favoris.`,
+            type: 'success',
+            timestamp: new Date().toISOString()
+          });
+        } catch (notificationError) {
+          console.error('Error creating notification:', notificationError);
+        }
+        
         alert('Événement ajouté aux favoris !');
-      } else {
-        alert('Cet événement est déjà dans vos favoris.');
+      } catch (error) {
+        console.error('Error adding to favorites:', error);
+        alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
       }
-    } catch (error) {
-      console.error('Favorite error:', error);
-      alert('Erreur lors de l\'ajout aux favoris.');
+    } else {
+      alert('Vous devez être connecté pour ajouter aux favoris.');
     }
   };
   

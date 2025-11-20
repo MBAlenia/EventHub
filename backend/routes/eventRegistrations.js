@@ -258,6 +258,30 @@ const defineRoutes = () => {
       res.status(500).json({ error: 'Internal server error' });
     }
   });
+  
+  // Get events for a specific user
+  router.get('/user/:userId/events', authenticateToken, async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      // Get events for the user
+      const getUserEventsQuery = `
+        SELECT e.*, 
+               er.registration_date as registration_date
+        FROM events e
+        JOIN event_registrations er ON e.id = er.event_id
+        WHERE er.user_id = $1
+        ORDER BY e.date ASC
+      `;
+      
+      const eventsResult = await client.query(getUserEventsQuery, [userId]);
+      
+      res.json(eventsResult.rows);
+    } catch (err) {
+      console.error('Get user events error:', err);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
 };
 
 module.exports = { 

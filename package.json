@@ -1,6 +1,6 @@
 {
   "name": "eventhub",
-  "version": "2.5.0",
+  "version": "2.7.1",
   "private": true,
   "dependencies": {
     "@headlessui/react": "^1.7.17",

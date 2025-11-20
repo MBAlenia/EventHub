@@ -1,7 +1,6 @@
 import React from 'react';
 import { SearchIcon, GridIcon, ListIcon, PlusIcon, CalendarIcon, UsersIcon, TrendingUpIcon, StarIcon, DollarSignIcon, HeartIcon, MapPinIcon, BriefcaseIcon } from './Icons';
-// Note: EventCard is imported but not used, we're using LocalEventCard instead
-import EventCard from './EventCard';
+import api from '../api';
 
 const EventsTab = ({ 
   events, 
@@ -23,7 +22,9 @@ const EventsTab = ({
   startDateFilter,
   setStartDateFilter,
   endDateFilter,
-  setEndDateFilter
+  setEndDateFilter,
+  currentUser,
+  setEvents
 }) => {
   // Event status badge component
   const EventStatusBadge = ({ status }) => {
@@ -77,7 +78,37 @@ const EventsTab = ({
               </p>
             </div>
           </div>
-          <button className="p-3 text-gray-400 hover:text-red-500 transition-colors" aria-label="Ajouter aux favoris">
+          <button 
+            className="p-3 text-gray-400 hover:text-red-500 transition-colors" 
+            aria-label="Ajouter aux favoris"
+            onClick={async () => {
+              if (currentUser) {
+                try {
+                  await api.eventsAPI.addToFavorites(event.id, currentUser.id);
+                  
+                  // Create a notification
+                  try {
+                    await api.notificationsAPI.createNotification({
+                      userId: currentUser.id,
+                      title: 'Ajouté aux favoris',
+                      message: `L'événement \"${event.title}\" a été ajouté à vos favoris.`,
+                      type: 'success',
+                      timestamp: new Date().toISOString()
+                    });
+                  } catch (notificationError) {
+                    console.error('Error creating notification:', notificationError);
+                  }
+                  
+                  alert('Événement ajouté aux favoris!');
+                } catch (error) {
+                  console.error('Error adding to favorites:', error);
+                  alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
+                }
+              } else {
+                alert('Vous devez être connecté pour ajouter aux favoris.');
+              }
+            }}
+          >
             <HeartIcon />
           </button>
         </div>
@@ -145,7 +176,41 @@ const EventsTab = ({
                   ? `${event.votes} votes` 
                   : '0 votes'}
             </span>
-            <button className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors">
+            <button 
+              className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
+              onClick={async () => {
+                if (currentUser) {
+                  try {
+                    await api.eventsAPI.voteForEvent(event.id, currentUser.id);
+                    // Update the event's vote count locally
+                    const updatedEvents = events.map(e => 
+                      e.id === event.id ? {...e, votes: (e.votes || 0) + 1} : e
+                    );
+                    setEvents(updatedEvents);
+                    
+                    // Create a notification
+                    try {
+                      await api.notificationsAPI.createNotification({
+                        userId: currentUser.id,
+                        title: 'Vote enregistré',
+                        message: `Votre vote pour l'événement \"${event.title}\" a été enregistré avec succès.`,
+                        type: 'success',
+                        timestamp: new Date().toISOString()
+                      });
+                    } catch (notificationError) {
+                      console.error('Error creating notification:', notificationError);
+                    }
+                    
+                    alert('Vote enregistré avec succès!');
+                  } catch (error) {
+                    console.error('Error voting for event:', error);
+                    alert('Erreur lors du vote: ' + error.message);
+                  }
+                } else {
+                  alert('Vous devez être connecté pour voter.');
+                }
+              }}
+            >
               👍 Voter
             </button>
           </div>

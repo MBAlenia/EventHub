@@ -1,5 +1,6 @@
 import React from 'react';
-import { SearchIcon, PlusIcon, CalendarIcon, UsersIcon, DollarSignIcon, TrendingUpIcon, BriefcaseIcon } from './Icons';
+import { SearchIcon, PlusIcon, CalendarIcon, UsersIcon, DollarSignIcon, TrendingUpIcon, BriefcaseIcon, HeartIcon } from './Icons';
+import api from '../api';
 
 const ProposalsTab = ({ 
   proposals, 
@@ -13,7 +14,8 @@ const ProposalsTab = ({
   startDateFilter,
   setStartDateFilter,
   endDateFilter,
-  setEndDateFilter
+  setEndDateFilter,
+  currentUser
 }) => {
   // Filter proposals based on search query, category, and date range
   const filterProposals = (proposals) => {
@@ -127,6 +129,39 @@ const ProposalsTab = ({
                     </p>
                   </div>
                 </div>
+                <button 
+                  className="p-3 text-gray-400 hover:text-red-500 transition-colors" 
+                  aria-label="Ajouter aux favoris"
+                  onClick={async () => {
+                    if (currentUser) {
+                      try {
+                        await api.eventsAPI.addToFavorites(proposal.id, currentUser.id);
+                        
+                        // Create a notification
+                        try {
+                          await api.notificationsAPI.createNotification({
+                            userId: currentUser.id,
+                            title: 'Ajouté aux favoris',
+                            message: `La proposition \"${proposal.title}\" a été ajoutée à vos favoris.`,
+                            type: 'success',
+                            timestamp: new Date().toISOString()
+                          });
+                        } catch (notificationError) {
+                          console.error('Error creating notification:', notificationError);
+                        }
+                        
+                        alert('Proposition ajoutée aux favoris!');
+                      } catch (error) {
+                        console.error('Error adding to favorites:', error);
+                        alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
+                      }
+                    } else {
+                      alert('Vous devez être connecté pour ajouter aux favoris.');
+                    }
+                  }}
+                >
+                  <HeartIcon />
+                </button>
               </div>
 
               <div className="space-y-3 mb-4">
@@ -164,7 +199,36 @@ const ProposalsTab = ({
                   <span className="text-sm font-medium text-gray-700">
                     {proposal.votecount} votes
                   </span>
-                  <button className="ml-2 px-3 py-1 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors">
+                  <button 
+                    className="ml-2 px-3 py-1 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
+                    onClick={async () => {
+                      if (currentUser) {
+                        try {
+                          await api.eventsAPI.voteForEvent(proposal.id, currentUser.id);
+                          
+                          // Create a notification
+                          try {
+                            await api.notificationsAPI.createNotification({
+                              userId: currentUser.id,
+                              title: 'Vote enregistré',
+                              message: `Votre vote pour la proposition \"${proposal.title}\" a été enregistré avec succès.`,
+                              type: 'success',
+                              timestamp: new Date().toISOString()
+                            });
+                          } catch (notificationError) {
+                            console.error('Error creating notification:', notificationError);
+                          }
+                          
+                          alert('Vote enregistré avec succès!');
+                        } catch (error) {
+                          console.error('Error voting for proposal:', error);
+                          alert('Erreur lors du vote: ' + error.message);
+                        }
+                      } else {
+                        alert('Vous devez être connecté pour voter.');
+                      }
+                    }}
+                  >
                     👍 Voter
                   </button>
                 </div>

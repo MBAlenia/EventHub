@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.1] - 2025-11-20
+
+### Added
+- Fixed build error by properly destructuring changeLanguage from useTranslation hook
+- Added NotificationPanel component for managing user notifications
+- Implemented language change functionality in user profile settings
+- Enhanced event filtering with search, category, and date range filters
+
+### Fixed
+- Resolved "changeLanguage is not defined" build error
+- Fixed event registration and unregistration alerts to use translations
+- Fixed event cancellation and deletion confirmation dialogs to use translations
+- Fixed profile update error messages to use translations
+
 ## [2.5.0] - 2025-11-19
 
 ### Added

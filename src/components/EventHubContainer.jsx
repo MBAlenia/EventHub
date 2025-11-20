@@ -34,14 +34,9 @@ const EventHubContainer = ({ onLogout }) => {
   const [eventsView, setEventsView] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [selectedStatus, setSelectedStatus] = useState('all');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
   const [showCreateEventModal, setShowCreateEventModal] = useState(false);
-  const [showCalendar, setShowCalendar] = useState(false);
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const [showAnalytics, setShowAnalytics] = useState(false);
-  const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -53,6 +48,7 @@ const EventHubContainer = ({ onLogout }) => {
   const [activeMembers, setActiveMembers] = useState([]);
   const [proposalsForVoting, setProposalsForVoting] = useState([]);
   const [averageSatisfaction, setAverageSatisfaction] = useState(0);
+  const [selectedDate, setSelectedDate] = useState(new Date()); // Add missing state for CalendarTab
 
   // Fetch current user data
   useEffect(() => {
@@ -330,12 +326,14 @@ const EventHubContainer = ({ onLogout }) => {
             setStartDateFilter={setStartDateFilter}
             endDateFilter={endDateFilter}
             setEndDateFilter={setEndDateFilter}
+            currentUser={currentUser}
+            setEvents={setEvents}
           />
         )}
         
         {activeTab === 'my-events' && (
           <MyEventsTab
-            events={filteredEvents}
+            events={events}
             eventsView={eventsView}
             setEventsView={setEventsView}
             searchQuery={searchQuery}
@@ -348,6 +346,8 @@ const EventHubContainer = ({ onLogout }) => {
             setStartDateFilter={setStartDateFilter}
             endDateFilter={endDateFilter}
             setEndDateFilter={setEndDateFilter}
+            currentUser={currentUser}
+            setEvents={setEvents}
           />
         )}
         
@@ -373,6 +373,7 @@ const EventHubContainer = ({ onLogout }) => {
             setStartDateFilter={setStartDateFilter}
             endDateFilter={endDateFilter}
             setEndDateFilter={setEndDateFilter}
+            currentUser={currentUser}
           />
         )}
         
@@ -472,6 +473,7 @@ const EventHubContainer = ({ onLogout }) => {
         <EventDetailsModal
           event={selectedEvent}
           userRole={userRole}
+          currentUser={currentUser}
           onClose={() => {
             setShowEventDetails(false);
             setSelectedEvent(null);

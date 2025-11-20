@@ -142,6 +142,40 @@ const defineRoutes = () => {
       res.status(500).json({ error: 'Internal server error' });
     }
   });
+  
+  // Create a new notification
+  router.post('/', authenticateToken, async (req, res) => {
+    try {
+      const { userId, title, message, type } = req.body;
+      
+      // Only allow users to create notifications for themselves (or admins)
+      if (userId !== req.user.userId && req.user.role !== 'admin') {
+        return res.status(403).json({ error: 'Forbidden: Cannot create notification for another user' });
+      }
+      
+      const insertNotificationQuery = `
+        INSERT INTO notifications (userId, title, message, type, timestamp)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING *
+      `;
+      
+      const timestamp = new Date().toISOString();
+      const result = await client.query(insertNotificationQuery, [
+        userId,
+        title,
+        message,
+        type || 'info',
+        timestamp
+      ]);
+      
+      const newNotification = result.rows[0];
+      
+      res.status(201).json(newNotification);
+    } catch (err) {
+      console.error('Create notification error:', err);
+      res.status(500).json({ error: 'Internal server error' });
+    }
+  });
 };
 
 module.exports = { 
