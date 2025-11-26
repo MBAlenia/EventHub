@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.2] - 2025-11-26
+
+### Fixed
+- Resolved 500 Internal Server Error in stats API endpoint caused by incorrect table alias in SQL query
+- Fixed ReferenceError in Docker backend container related to authorizeAdmin middleware
+- Corrected site filter logic in proposal statistics query to use proper table alias
+
 ## [2.7.1] - 2025-11-20
 
 ### Added
@@ -53,7 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Updated version to 2.3.0 across the application
 
-## [2.2.0] - 2025-11-18
+## [2.2.0] - 2025-11-19
 
 ### Added
 - Complete mobile responsiveness implementation
@@ -64,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Updated version to 2.2.0 across the application
 
-## [2.1.0] - 2025-11-17
+## [2.1.0] - 2025-11-18
 
 ### Added
 - Password reset functionality moved to profile settings
@@ -77,7 +84,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated profile UI with edit functionality
 - Enhanced user profile management
 
-## [2.0.0] - 2025-11-16
+## [2.0.0] - 2025-11-17
 
 ### Added
 - Complete user authentication system

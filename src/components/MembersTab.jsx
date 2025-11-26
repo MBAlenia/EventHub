@@ -2,8 +2,10 @@ import React, { useState, useMemo } from 'react';
 import { SearchIcon, UsersIcon, ShieldIcon, EditIcon, TrashIcon } from './Icons';
 import UserEditModal from './UserEditModal';
 import UserCreateModal from './UserCreateModal';
+import { useTranslation } from '../translations/TranslationContext';
 
-const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDeleteMember, onCreateMember }) => {
+const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDeleteMember, onCreateMember, onError }) => {
+  const { t } = useTranslation();
   const [selectedMembers, setSelectedMembers] = useState([]);
   const [editingMember, setEditingMember] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -42,7 +44,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
   };
 
   const handleDeleteMember = (member) => {
-    if (window.confirm(`Êtes-vous sûr de vouloir supprimer l'utilisateur ${member.name} (${member.email}) ?`)) {
+    if (window.confirm(t('members.confirmDelete', { name: member.name, email: member.email }))) {
       onDeleteMember(member.id);
     }
   };
@@ -53,7 +55,11 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
       setEditingMember(null);
     } catch (error) {
       console.error('Error saving member:', error);
-      alert('Erreur lors de l\'enregistrement du membre: ' + error.message);
+      if (typeof onError === 'function') {
+        onError(t('common.error'), t('members.errorSaving') + error.message);
+      } else {
+        console.error(t('members.errorSaving') + error.message);
+      }
     }
   };
 
@@ -63,7 +69,11 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
       setShowCreateModal(false);
     } catch (error) {
       console.error('Error creating member:', error);
-      alert('Erreur lors de la création du membre: ' + error.message);
+      if (typeof onError === 'function') {
+        onError(t('common.error'), t('members.errorCreating') + error.message);
+      } else {
+        console.error(t('members.errorCreating') + error.message);
+      }
     }
   };
 
@@ -71,8 +81,8 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
     <div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Gestion des membres</h2>
-          <p className="text-gray-600">Gérez les utilisateurs et leurs permissions</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('members.title')}</h2>
+          <p className="text-gray-600">{t('members.description')}</p>
         </div>
         
         <div className="flex flex-wrap gap-3">
@@ -85,18 +95,18 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Rechercher des membres..."
+              placeholder={t('members.search')}
               autoComplete="off"
             />
           </div>
           
           <button 
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" 
-            aria-label="Ajouter un membre"
+            aria-label={t('members.addMember')}
             onClick={() => setShowCreateModal(true)}
           >
             <UsersIcon className="w-4 h-4" aria-hidden="true" />
-            <span>Ajouter un membre</span>
+            <span>{t('members.addMember')}</span>
           </button>
         </div>
       </div>
@@ -114,19 +124,19 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
                 />
               </th>
               <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Utilisateur
+                {t('members.user')}
               </th>
               <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Rôle
+                {t('members.role')}
               </th>
               <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Statut
+                {t('members.status')}
               </th>
               <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Dernière activité
+                {t('members.lastActivity')}
               </th>
               <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
+                {t('members.actions')}
               </th>
             </tr>
           </thead>
@@ -154,28 +164,34 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                    {member.role}
+                    {t(`members.roles.${member.role}`)}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                    Actif
+                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                    member.status === 'active' ? 'bg-green-100 text-green-800' : 
+                    member.status === 'inactive' ? 'bg-yellow-100 text-yellow-800' : 
+                    'bg-red-100 text-red-800'
+                  }`}>
+                    {member.status === 'active' ? t('members.active') : 
+                     member.status === 'inactive' ? t('members.inactive') : 
+                     t('members.suspended')}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {member.lastActivity ? new Date(member.lastActivity).toLocaleDateString('fr-FR') : 'N/A'}
+                  {member.lastActivity ? new Date(member.lastActivity).toLocaleDateString(t('members.locale')) : 'N/A'}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <button 
                     className="text-blue-600 hover:text-blue-900 mr-3" 
-                    aria-label="Modifier"
+                    aria-label={t('common.edit')}
                     onClick={() => handleEditMember(member)}
                   >
                     <EditIcon className="w-4 h-4" aria-hidden="true" />
                   </button>
                   <button 
                     className="text-red-600 hover:text-red-900" 
-                    aria-label="Supprimer"
+                    aria-label={t('common.delete')}
                     onClick={() => handleDeleteMember(member)}
                   >
                     <TrashIcon className="w-4 h-4" aria-hidden="true" />
@@ -188,7 +204,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
         
         {filteredMembers.length === 0 && (
           <div className="text-center py-12">
-            <p className="text-gray-500">Aucun membre trouvé</p>
+            <p className="text-gray-500">{t('members.noMembersFound')}</p>
           </div>
         )}
       </div>
@@ -196,19 +212,30 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
       {selectedMembers.length > 0 && (
         <div className="mt-4 flex justify-between items-center">
           <p className="text-sm text-gray-600">
-            {selectedMembers.length} membre(s) sélectionné(s)
+            {t('members.selectedCount', { count: selectedMembers.length })}
           </p>
           <div className="flex gap-2">
-            <button className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">
-              Modifier le rôle
+            <button 
+              className="px-3 py-1 text-sm bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+              onClick={() => setSelectedMembers([])}
+            >
+              {t('common.cancel')}
             </button>
-            <button className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">
-              Supprimer
+            <button 
+              className="px-3 py-1 text-sm bg-red-600 text-white rounded hover:bg-red-700"
+              onClick={() => {
+                if (window.confirm(t('members.confirmDeleteSelected', { count: selectedMembers.length }))) {
+                  selectedMembers.forEach(id => onDeleteMember(id));
+                  setSelectedMembers([]);
+                }
+              }}
+            >
+              {t('members.deleteSelected')}
             </button>
           </div>
         </div>
       )}
-
+      
       {editingMember && (
         <UserEditModal
           user={editingMember}

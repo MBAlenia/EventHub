@@ -13,7 +13,8 @@ const testProfileData = {
   budgetPreference: 75,
   profileVisibility: 'members',
   contactSharing: true,
-  participationHistory: true
+  participationHistory: true,
+  language: 'fr' // Test language update
 };
 
 console.log('Profile Edit Test Script');
@@ -70,7 +71,8 @@ async function updateProfile(token) {
         email: data.email,
         phone: data.phone,
         department: data.department,
-        position: data.position
+        position: data.position,
+        language: data.language
       });
       return true;
     } else {
@@ -102,7 +104,8 @@ async function getCurrentUser(token) {
         email: data.email,
         phone: data.phone,
         department: data.department,
-        position: data.position
+        position: data.position,
+        language: data.language
       });
       return data;
     } else {
@@ -136,6 +139,9 @@ async function runTest() {
     console.log('Test failed: Could not get current user data');
     return;
   }
+  
+  // Store original language for restoration
+  const originalLanguage = currentUser.language || 'en';
   
   // Step 3: Update profile
   console.log('\nStep 3: Updating profile...');
@@ -189,7 +195,8 @@ async function runTest() {
     budgetPreference: 50,
     profileVisibility: 'members',
     contactSharing: true,
-    participationHistory: true
+    participationHistory: true,
+    language: originalLanguage // Restore original language
   };
   
   try {
@@ -205,7 +212,8 @@ async function runTest() {
     if (response.ok) {
       console.log('✅ Original data restored');
     } else {
-      console.log('❌ Failed to restore original data');
+      const data = await response.json();
+      console.log('❌ Failed to restore original data:', data.error);
     }
   } catch (error) {
     console.log('❌ Error restoring original data:', error.message);
@@ -214,5 +222,7 @@ async function runTest() {
   console.log('\nTest completed.');
 }
 
-// Run the test
-runTest().catch(console.error);
+// Run the test if this script is executed directly
+if (require.main === module) {
+  runTest().catch(console.error);
+}

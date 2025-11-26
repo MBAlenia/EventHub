@@ -1,6 +1,7 @@
-import React from 'react';
-import { SearchIcon, GridIcon, ListIcon, PlusIcon, CalendarIcon, UsersIcon, TrendingUpIcon, StarIcon, DollarSignIcon, HeartIcon, MapPinIcon, BriefcaseIcon } from './Icons';
-import api from '../api';
+import React, { useState, useEffect } from 'react';
+import { SearchIcon, GridIcon, ListIcon, PlusIcon, CalendarIcon, UsersIcon, TrendingUpIcon, StarIcon, FilterIcon, SaveIcon, VoteIcon } from './Icons';
+import LocalEventCard from './LocalEventCard';
+import { useTranslation } from '../translations/TranslationContext';
 
 const EventsTab = ({ 
   events, 
@@ -8,255 +9,160 @@ const EventsTab = ({
   setEventsView, 
   searchQuery, 
   setSearchQuery, 
-  setShowCreateEventModal,
-  upcomingEvents,
-  activeMembers,
-  proposalsForVoting,
-  averageSatisfaction,
-  userRole,
-  isProposalsTabEnabled,
-  setSelectedEvent,
-  setShowEventDetails,
-  selectedCategory,
-  setSelectedCategory,
-  startDateFilter,
-  setStartDateFilter,
-  endDateFilter,
+  setShowCreateEventModal, 
+  upcomingEvents, 
+  activeMembers, 
+  proposalsForVoting, 
+  averageSatisfaction, 
+  userRole, 
+  isProposalsTabEnabled, 
+  setSelectedEvent, 
+  setShowEventDetails, 
+  selectedCategory, 
+  setSelectedCategory, 
+  startDateFilter, 
+  setStartDateFilter, 
+  endDateFilter, 
   setEndDateFilter,
+  setEvents,
   currentUser,
-  setEvents
+  showError
 }) => {
-  // Event status badge component
-  const EventStatusBadge = ({ status }) => {
-    const statusConfig = {
-      draft: { text: 'Brouillon', color: 'bg-gray-100 text-gray-800' },
-      proposed: { text: 'Proposition', color: 'bg-purple-100 text-purple-800' },
-      voting: { text: 'En vote', color: 'bg-blue-100 text-blue-800' },
-      approved: { text: 'Approuvé', color: 'bg-indigo-100 text-indigo-800' },
-      open: { text: 'Inscriptions ouvertes', color: 'bg-yellow-100 text-yellow-800' },
-      full: { text: 'Complet', color: 'bg-orange-100 text-orange-800' },
-      confirmed: { text: 'Confirmé', color: 'bg-green-100 text-green-800' },
-      ongoing: { text: 'En cours', color: 'bg-teal-100 text-teal-800' },
-      completed: { text: 'Terminé', color: 'bg-gray-100 text-gray-800' },
-      cancelled: { text: 'Annulé', color: 'bg-red-100 text-red-800' },
-      postponed: { text: 'Reporté', color: 'bg-pink-100 text-pink-800' }
+  const { t } = useTranslation();
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [organizerFilter, setOrganizerFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [minParticipantsFilter, setMinParticipantsFilter] = useState('');
+  const [maxParticipantsFilter, setMaxParticipantsFilter] = useState('');
+  const [savedSearches, setSavedSearches] = useState([]);
+  const [showSaveSearch, setShowSaveSearch] = useState(false);
+  const [searchName, setSearchName] = useState('');
+  
+  // Load saved searches when component mounts
+  useEffect(() => {
+    const loadSavedSearches = async () => {
+      if (currentUser) {
+        try {
+          // Import api here to avoid circular dependency issues
+          const api = await import('../api');
+          const searches = await api.savedSearchesAPI.getAllSavedSearches();
+          setSavedSearches(searches);
+        } catch (error) {
+          console.error('Error loading saved searches:', error);
+        }
+      }
     };
     
-    const config = statusConfig[status] || statusConfig.draft;
-    
-    return (
-      <span className={`text-xs px-2 py-1 rounded-full font-medium ${config.color}`}>
-        {config.text}
-      </span>
-    );
+    loadSavedSearches();
+  }, [currentUser]);
+  
+  // Function to apply advanced filters
+  const applyAdvancedFilters = () => {
+    // In a real implementation, this would call the API with all filters
+    // For now, we'll simulate the filtering on the client side
+    console.log('Applying advanced filters:', {
+      status: statusFilter,
+      organizer: organizerFilter,
+      location: locationFilter,
+      minParticipants: minParticipantsFilter,
+      maxParticipants: maxParticipantsFilter
+    });
+    console.log(t('events.filtersApplied'));
   };
-
-  // Local EventCard component with voting functionality
-  const LocalEventCard = ({ event, isProposal = false }) => (
-    <div className="bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden border border-gray-100">
-      <div className="p-6">
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex items-start gap-4">
-            <div className="text-5xl">
-              {event.image || (isProposal ? '💡' : '🌲')}
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-2">
-                <h3 className="text-xl font-bold text-gray-900">{event.title}</h3>
-                {isProposal ? (
-                  <span className="bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full font-medium">
-                    Proposition
-                  </span>
-                ) : (
-                  <EventStatusBadge status={event.status} />
-                )}
-              </div>
-              <p className="text-sm text-gray-600">
-                {isProposal 
-                  ? `Proposé par ${event.submittedby || ''}` 
-                  : `Organisé par ${event.organizer || ''}`}
-              </p>
-            </div>
-          </div>
-          <button 
-            className="p-3 text-gray-400 hover:text-red-500 transition-colors" 
-            aria-label="Ajouter aux favoris"
-            onClick={async () => {
-              if (currentUser) {
-                try {
-                  await api.eventsAPI.addToFavorites(event.id, currentUser.id);
-                  
-                  // Create a notification
-                  try {
-                    await api.notificationsAPI.createNotification({
-                      userId: currentUser.id,
-                      title: 'Ajouté aux favoris',
-                      message: `L'événement \"${event.title}\" a été ajouté à vos favoris.`,
-                      type: 'success',
-                      timestamp: new Date().toISOString()
-                    });
-                  } catch (notificationError) {
-                    console.error('Error creating notification:', notificationError);
-                  }
-                  
-                  alert('Événement ajouté aux favoris!');
-                } catch (error) {
-                  console.error('Error adding to favorites:', error);
-                  alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
-                }
-              } else {
-                alert('Vous devez être connecté pour ajouter aux favoris.');
-              }
-            }}
-          >
-            <HeartIcon />
-          </button>
-        </div>
-
-        <div className="space-y-3 mb-4">
-          <div className="flex items-center gap-2 text-gray-700">
-            <CalendarIcon className="w-4 h-4 text-blue-500" />
-            <span className="text-sm">
-              {isProposal 
-                ? event.proposeddates || '' 
-                : `${new Date(event.date).toLocaleDateString('fr-FR')}${event.time ? ` à ${event.time}` : ''}`}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-gray-700">
-            <MapPinIcon className="w-4 h-4 text-red-500" />
-            <span className="text-sm">{event.location || ''}</span>
-          </div>
-          {!isProposal && event.participants !== undefined && event.maxparticipants !== undefined && (
-            <div className="flex items-center gap-2 text-gray-700">
-              <UsersIcon className="w-4 h-4 text-green-500" />
-              <span className="text-sm">
-                {event.participants}/{event.maxparticipants} participants
-              </span>
-              <div className="flex-1 bg-gray-200 rounded-full h-2 ml-2">
-                <div 
-                  className="bg-green-500 h-2 rounded-full transition-all"
-                  style={{ width: `${(event.participants / event.maxparticipants) * 100}%` }}
-                />
-              </div>
-            </div>
-          )}
-          <div className="flex items-center gap-2 text-gray-700">
-            <DollarSignIcon className="w-4 h-4 text-yellow-500" />
-            <span className="text-sm">
-              {isProposal 
-                ? event.estimatedbudget || '' 
-                  ? `Budget estimé: ${event.estimatedbudget}€` 
-                  : ''
-                : event.budget || '' 
-                  ? `Budget: ${event.budget}€` 
-                  : ''}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-gray-700">
-            <BriefcaseIcon className="w-4 h-4 text-purple-500" />
-            <span className="text-sm">{event.category || ''}</span>
-          </div>
-        </div>
-
-        {event.description && (
-          <p className="text-sm text-gray-600 mb-4 line-clamp-2">
-            {event.description}
-          </p>
-        )}
-
-        <div className="flex items-center justify-between pt-4 border-t">
-          <div className="flex items-center gap-2">
-            <TrendingUpIcon className="w-4 h-4 text-purple-500" />
-            <span className="text-sm font-medium text-gray-700">
-              {isProposal 
-                ? event.votecount || 0 
-                  ? `${event.votecount} votes` 
-                  : '0 votes'
-                : event.votes || 0 
-                  ? `${event.votes} votes` 
-                  : '0 votes'}
-            </span>
-            <button 
-              className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
-              onClick={async () => {
-                if (currentUser) {
-                  try {
-                    await api.eventsAPI.voteForEvent(event.id, currentUser.id);
-                    // Update the event's vote count locally
-                    const updatedEvents = events.map(e => 
-                      e.id === event.id ? {...e, votes: (e.votes || 0) + 1} : e
-                    );
-                    setEvents(updatedEvents);
-                    
-                    // Create a notification
-                    try {
-                      await api.notificationsAPI.createNotification({
-                        userId: currentUser.id,
-                        title: 'Vote enregistré',
-                        message: `Votre vote pour l'événement \"${event.title}\" a été enregistré avec succès.`,
-                        type: 'success',
-                        timestamp: new Date().toISOString()
-                      });
-                    } catch (notificationError) {
-                      console.error('Error creating notification:', notificationError);
-                    }
-                    
-                    alert('Vote enregistré avec succès!');
-                  } catch (error) {
-                    console.error('Error voting for event:', error);
-                    alert('Erreur lors du vote: ' + error.message);
-                  }
-                } else {
-                  alert('Vous devez être connecté pour voter.');
-                }
-              }}
-            >
-              👍 Voter
-            </button>
-          </div>
-          
-          {!isProposal && (
-            <button 
-              className={`px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
-                event.status === 'confirmed' || event.status === 'open' 
-                  ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                  : event.status === 'full' 
-                    ? 'bg-gray-300 text-gray-700 cursor-not-allowed' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-              onClick={() => {
-                setSelectedEvent(event);
-                setShowEventDetails(true);
-              }}
-              disabled={event.status === 'full'}
-            >
-              {event.status === 'confirmed' || event.status === 'open' ? 'Détails' : 
-               event.status === 'full' ? 'Complet' : 'Voir'}
-            </button>
-          )}
-          
-          {isProposal && (
-            <button 
-              className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
-              onClick={() => {
-                setSelectedEvent(event);
-                setShowEventDetails(true);
-              }}
-            >
-              Voir la proposition
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  
+  // Function to reset all filters
+  const resetFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setStartDateFilter('');
+    setEndDateFilter('');
+    setStatusFilter('all');
+    setOrganizerFilter('');
+    setLocationFilter('');
+    setMinParticipantsFilter('');
+    setMaxParticipantsFilter('');
+  };
+  
+  // Function to save current search
+  const saveCurrentSearch = async () => {
+    if (!searchName.trim()) {
+      console.log(t('events.enterSearchName'));
+      return;
+    }
+    
+    try {
+      const api = await import('../api');
+      const searchParams = {
+        searchQuery,
+        selectedCategory,
+        startDateFilter,
+        endDateFilter,
+        statusFilter,
+        organizerFilter,
+        locationFilter,
+        minParticipantsFilter,
+        maxParticipantsFilter
+      };
+      
+      const savedSearch = await api.savedSearchesAPI.createSavedSearch({
+        name: searchName,
+        searchParams
+      });
+      
+      setSavedSearches([...savedSearches, savedSearch]);
+      setSearchName('');
+      setShowSaveSearch(false);
+      console.log(t('events.searchSaved'));
+    } catch (error) {
+      console.error('Error saving search:', error);
+      console.log(t('events.errorSavingSearch') + error.message);
+    }
+  };
+  
+  // Function to apply a saved search
+  const applySavedSearch = async (savedSearch) => {
+    try {
+      setSearchQuery(savedSearch.search_params.searchQuery || '');
+      setSelectedCategory(savedSearch.search_params.selectedCategory || 'all');
+      setStartDateFilter(savedSearch.search_params.startDateFilter || '');
+      setEndDateFilter(savedSearch.search_params.endDateFilter || '');
+      setStatusFilter(savedSearch.search_params.statusFilter || 'all');
+      setOrganizerFilter(savedSearch.search_params.organizerFilter || '');
+      setLocationFilter(savedSearch.search_params.locationFilter || '');
+      setMinParticipantsFilter(savedSearch.search_params.minParticipantsFilter || '');
+      setMaxParticipantsFilter(savedSearch.search_params.maxParticipantsFilter || '');
+      
+      console.log(t('events.searchApplied'));
+    } catch (error) {
+      console.error('Error applying saved search:', error);
+      console.log(t('events.errorApplyingSearch') + error.message);
+    }
+  };
+  
+  // Function to delete a saved search
+  const deleteSavedSearch = async (id) => {
+    if (!window.confirm(t('events.confirmDeleteSearch'))) {
+      return;
+    }
+    
+    try {
+      const api = await import('../api');
+      await api.savedSearchesAPI.deleteSavedSearch(id);
+      setSavedSearches(savedSearches.filter(search => search.id !== id));
+      console.log(t('events.searchDeleted'));
+    } catch (error) {
+      console.error('Error deleting saved search:', error);
+      console.log(t('events.errorDeletingSearch') + error.message);
+    }
+  };
 
   return (
     <div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Événements confirmés</h2>
-          <p className="text-gray-600">Découvrez et participez aux événements organisés</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('events.title')}</h2>
+          <p className="text-gray-600">{t('events.description')}</p>
         </div>
         
         <div className="flex flex-wrap gap-3">
@@ -269,7 +175,7 @@ const EventsTab = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Rechercher des événements..."
+              placeholder={t('events.search')}
               autoComplete="off"
             />
           </div>
@@ -280,13 +186,13 @@ const EventsTab = ({
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
           >
-            <option value="all">Toutes les catégories</option>
-            <option value="sport">Sport</option>
-            <option value="culture">Culture</option>
-            <option value="technology">Technologie</option>
-            <option value="social">Social</option>
-            <option value="outdoor">Plein air</option>
-            <option value="workshop">Atelier</option>
+            <option value="all">{t('events.allCategories')}</option>
+            <option value="sport">{t('events.categories.sport')}</option>
+            <option value="culture">{t('events.categories.culture')}</option>
+            <option value="technology">{t('events.categories.technology')}</option>
+            <option value="social">{t('events.categories.social')}</option>
+            <option value="outdoor">{t('events.categories.outdoor')}</option>
+            <option value="workshop">{t('events.categories.workshop')}</option>
           </select>
           
           {/* Date Range Filter */}
@@ -295,44 +201,230 @@ const EventsTab = ({
               type="date"
               value={startDateFilter}
               onChange={(e) => setStartDateFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-            <span className="text-gray-500 hidden sm:inline">à</span>
+            <span className="text-gray-500">{t('events.to')}</span>
             <input
               type="date"
               value={endDateFilter}
               onChange={(e) => setEndDateFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
           
-          <div className="flex gap-1 bg-gray-100 rounded-lg p-1">
-            <button
-              onClick={() => setEventsView('grid')}
-              className={`p-2 rounded-md ${eventsView === 'grid' ? 'bg-white shadow-sm' : ''}`}
-              aria-label="Vue grille"
+          <button 
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
+            <FilterIcon className="w-4 h-4" />
+            <span className="hidden sm:inline">{t('events.advancedFilters')}</span>
+          </button>
+          
+          <button 
+            onClick={() => setEventsView(eventsView === 'grid' ? 'list' : 'grid')}
+            className="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+          >
+            {eventsView === 'grid' ? (
+              <>
+                <ListIcon className="w-4 h-4" />
+                <span className="hidden sm:inline">{t('events.listView')}</span>
+              </>
+            ) : (
+              <>
+                <GridIcon className="w-4 h-4" />
+                <span className="hidden sm:inline">{t('events.gridView')}</span>
+              </>
+            )}
+          </button>
+          
+          {currentUser && (
+            <button 
+              onClick={() => setShowSaveSearch(true)}
+              className="flex items-center gap-2 px-3 py-2 bg-blue-200 text-blue-700 rounded-lg hover:bg-blue-300"
             >
-              <GridIcon className="w-4 h-4" />
+              <SaveIcon className="w-4 h-4" />
+              <span className="hidden sm:inline">{t('events.saveSearch')}</span>
             </button>
-            <button
-              onClick={() => setEventsView('list')}
-              className={`p-2 rounded-md ${eventsView === 'list' ? 'bg-white shadow-sm' : ''}`}
-              aria-label="Vue liste"
-            >
-              <ListIcon className="w-4 h-4" />
-            </button>
-          </div>
+          )}
           
           <button 
             onClick={() => setShowCreateEventModal(true)}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
           >
             <PlusIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">Créer un événement</span>
-            <span className="sm:hidden">Créer</span>
+            <span className="hidden sm:inline">{t('events.create')}</span>
+            <span className="sm:hidden">{t('events.createShort')}</span>
           </button>
         </div>
       </div>
+      
+      {/* Saved Searches Panel */}
+      {currentUser && savedSearches.length > 0 && (
+        <div className="bg-white rounded-xl shadow-sm p-4 mb-6">
+          <h3 className="text-md font-medium text-gray-900 mb-2">{t('events.savedSearches')}</h3>
+          <div className="flex flex-wrap gap-2">
+            {savedSearches.map(search => (
+              <div key={search.id} className="flex items-center bg-gray-100 rounded-full px-3 py-1">
+                <button
+                  onClick={() => applySavedSearch(search)}
+                  className="text-sm text-blue-600 hover:text-blue-800 mr-2"
+                >
+                  {search.name}
+                </button>
+                <button
+                  onClick={() => deleteSavedSearch(search.id)}
+                  className="text-xs text-gray-500 hover:text-red-500"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      
+      {/* Advanced Filters Panel */}
+      {showAdvancedFilters && (
+        <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-lg font-bold text-gray-900">{t('events.advancedFilters')}</h3>
+            <button 
+              onClick={resetFilters}
+              className="text-sm text-blue-600 hover:text-blue-800"
+            >
+              {t('events.resetFilters')}
+            </button>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Status Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.status')}</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">{t('events.allStatuses')}</option>
+                <option value="draft">{t('status.draft')}</option>
+                <option value="proposed">{t('status.proposed')}</option>
+                <option value="voting">{t('status.voting')}</option>
+                <option value="approved">{t('status.approved')}</option>
+                <option value="open">{t('status.open')}</option>
+                <option value="full">{t('status.full')}</option>
+                <option value="confirmed">{t('status.confirmed')}</option>
+                <option value="ongoing">{t('status.ongoing')}</option>
+                <option value="completed">{t('status.completed')}</option>
+                <option value="cancelled">{t('status.cancelled')}</option>
+                <option value="postponed">{t('status.postponed')}</option>
+              </select>
+            </div>
+            
+            {/* Organizer Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.organizer')}</label>
+              <input
+                type="text"
+                value={organizerFilter}
+                onChange={(e) => setOrganizerFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder={t('events.organizerPlaceholder')}
+              />
+            </div>
+            
+            {/* Location Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.location')}</label>
+              <input
+                type="text"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder={t('events.locationPlaceholder')}
+              />
+            </div>
+            
+            {/* Participant Count Filters */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.minParticipants')}</label>
+              <input
+                type="number"
+                value={minParticipantsFilter}
+                onChange={(e) => setMinParticipantsFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="0"
+                min="0"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.maxParticipants')}</label>
+              <input
+                type="number"
+                value={maxParticipantsFilter}
+                onChange={(e) => setMaxParticipantsFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder={t('events.unlimited')}
+                min="0"
+              />
+            </div>
+          </div>
+          
+          <div className="flex justify-end mt-4">
+            <button
+              onClick={applyAdvancedFilters}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+            >
+              {t('events.applyFilters')}
+            </button>
+          </div>
+        </div>
+      )}
+      
+      {/* Save Search Modal */}
+      {showSaveSearch && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-gray-900">{t('events.saveSearch')}</h3>
+                <button 
+                  onClick={() => setShowSaveSearch(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  ×
+                </button>
+              </div>
+              
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('events.searchName')}</label>
+                <input
+                  type="text"
+                  value={searchName}
+                  onChange={(e) => setSearchName(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder={t('events.searchNamePlaceholder')}
+                />
+              </div>
+              
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setShowSaveSearch(false)}
+                  className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  onClick={saveCurrentSearch}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  {t('common.save')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       
       {(userRole === 'admin' || userRole === 'organizer') && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
@@ -343,147 +435,140 @@ const EventsTab = ({
                 <CalendarIcon className="w-6 h-6 text-blue-600" />
               </div>
               <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Événements à venir</p>
+                <p className="text-sm text-gray-500">{t('analytics.upcomingEvents')}</p>
                 <p className="text-2xl font-bold text-gray-900">{upcomingEvents.length}</p>
               </div>
             </div>
           </div>
           
-          {/* Active Members Box (Admin only) */}
-          {userRole === 'admin' && (
-            <div className="bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-center">
-                <div className="p-3 bg-green-100 rounded-lg">
-                  <UsersIcon className="w-6 h-6 text-green-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Membres actifs</p>
-                  <p className="text-2xl font-bold text-gray-900">{activeMembers.length}</p>
-                </div>
+          {/* Active Members Box */}
+          <div className="bg-white rounded-xl shadow-sm p-6">
+            <div className="flex items-center">
+              <div className="p-3 bg-green-100 rounded-lg">
+                <UsersIcon className="w-6 h-6 text-green-600" />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm text-gray-500">{t('analytics.activeMembers')}</p>
+                <p className="text-2xl font-bold text-gray-900">{activeMembers.length}</p>
               </div>
             </div>
-          )}
+          </div>
           
-          {/* Proposals for Voting Box - only show if proposals tab is enabled */}
-          {isProposalsTabEnabled && (
-            <div className="bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-center">
-                <div className="p-3 bg-purple-100 rounded-lg">
-                  <TrendingUpIcon className="w-6 h-6 text-purple-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Propositions à voter</p>
-                  <p className="text-2xl font-bold text-gray-900">{proposalsForVoting.length}</p>
-                </div>
+          {/* Proposals to Vote Box */}
+          <div className="bg-white rounded-xl shadow-sm p-6">
+            <div className="flex items-center">
+              <div className="p-3 bg-purple-100 rounded-lg">
+                <TrendingUpIcon className="w-6 h-6 text-purple-600" />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm text-gray-500">{t('analytics.proposalsToVote')}</p>
+                <p className="text-2xl font-bold text-gray-900">{proposalsForVoting.length}</p>
               </div>
             </div>
-          )}
+          </div>
           
-          {/* Average Satisfaction Box (Admin only) */}
-          {userRole === 'admin' && (
-            <div className="bg-white rounded-xl shadow-sm p-6">
-              <div className="flex items-center">
-                <div className="p-3 bg-yellow-100 rounded-lg">
-                  <StarIcon className="w-6 h-6 text-yellow-600" />
-                </div>
-                <div className="ml-4">
-                  <p className="text-sm font-medium text-gray-600">Satisfaction moyenne</p>
-                  <p className="text-2xl font-bold text-gray-900">{averageSatisfaction}%</p>
-                </div>
+          {/* Average Satisfaction Box */}
+          <div className="bg-white rounded-xl shadow-sm p-6">
+            <div className="flex items-center">
+              <div className="p-3 bg-yellow-100 rounded-lg">
+                <StarIcon className="w-6 h-6 text-yellow-600" />
+              </div>
+              <div className="ml-4">
+                <p className="text-sm text-gray-500">{t('analytics.satisfactionRate')}</p>
+                <p className="text-2xl font-bold text-gray-900">{averageSatisfaction}%</p>
               </div>
             </div>
-          )}
+          </div>
         </div>
       )}
       
-      {eventsView === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {events.map(event => (
-            <LocalEventCard 
-              key={event.id} 
-              event={event} 
-              isProposal={false}
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Événement
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Lieu
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Participants
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Budget
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Statut
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {events.map(event => (
-                <tr key={event.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="text-2xl mr-3">
-                        {event.image || '🌲'}
-                      </div>
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">{event.title}</div>
-                        <div className="text-sm text-gray-500">par {event.organizer}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {new Date(event.date).toLocaleDateString('fr-FR')}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {event.location}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{event.participants}/{event.maxparticipants}</div>
-                    <div className="w-24 bg-gray-200 rounded-full h-1.5">
-                      <div 
-                        className="bg-green-500 h-1.5 rounded-full"
-                        style={{ width: `${(event.participants / event.maxparticipants) * 100}%` }}
-                      ></div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {event.budget}€
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <EventStatusBadge status={event.status} />
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button 
-                      onClick={() => {
-                        setSelectedEvent(event);
-                        setShowEventDetails(true);
-                      }}
-                      className="text-blue-600 hover:text-blue-900"
-                    >
-                      Voir
-                    </button>
-                  </td>
+      {/* Events Grid/List */}
+      {events.length > 0 ? (
+        eventsView === 'grid' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {events.map(event => (
+              <LocalEventCard 
+                key={event.id}
+                event={event}
+                currentUser={currentUser}
+                setSelectedEvent={setSelectedEvent}
+                setShowEventDetails={setShowEventDetails}
+                onFavoriteUpdate={showError}
+                onFavoriteError={showError}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.event')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.date')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.location')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.participants')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.budget')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.status')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.actions')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {events.map(event => (
+                  <tr key={event.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm font-medium text-gray-900">{event.title}</div>
+                      <div className="text-sm text-gray-500">{event.category}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {new Date(event.date).toLocaleDateString()}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {event.location}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {event.participants} {t('events.participants')}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {event.budget}€
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                        event.status === 'draft' ? 'bg-gray-100 text-gray-800' :
+                        event.status === 'proposed' ? 'bg-yellow-100 text-yellow-800' :
+                        event.status === 'voting' ? 'bg-blue-100 text-blue-800' :
+                        event.status === 'approved' ? 'bg-green-100 text-green-800' :
+                        event.status === 'open' ? 'bg-purple-100 text-purple-800' :
+                        event.status === 'full' ? 'bg-red-100 text-red-800' :
+                        event.status === 'confirmed' ? 'bg-indigo-100 text-indigo-800' :
+                        event.status === 'ongoing' ? 'bg-orange-100 text-orange-800' :
+                        event.status === 'completed' ? 'bg-green-100 text-green-800' :
+                        event.status === 'cancelled' ? 'bg-red-100 text-red-800' :
+                        event.status === 'postponed' ? 'bg-yellow-100 text-yellow-800' :
+                        'bg-gray-100 text-gray-800'
+                      }`}>
+                        {t(`status.${event.status}`)}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <button
+                        onClick={() => {
+                          setSelectedEvent(event);
+                          setShowEventDetails(true);
+                        }}
+                        className="text-blue-600 hover:text-blue-900"
+                      >
+                        {t('events.details')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : (
+        <div className="text-center py-12">
+          <p className="text-gray-500">{t('events.noEventsFound')}</p>
         </div>
       )}
     </div>

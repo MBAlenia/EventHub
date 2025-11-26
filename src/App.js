@@ -3,6 +3,7 @@ import './App.css';
 import EventHubContainer from './components/EventHubContainer';
 import LoginPage from './components/LoginPage';
 import { authAPI } from './api';
+import { TranslationProvider } from './translations/TranslationContext';
 
 function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -55,14 +56,20 @@ function App() {
 
   // Show login page if user is not authenticated
   if (!currentUser) {
-    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <TranslationProvider defaultLanguage="en">
+        <LoginPage onLoginSuccess={handleLoginSuccess} />
+      </TranslationProvider>
+    );
   }
 
   // Show main app if user is authenticated
   return (
-    <div className="App">
-      <EventHubContainer onLogout={handleLogout} />
-    </div>
+    <TranslationProvider userLanguage={currentUser?.language}>
+      <div className="App">
+        <EventHubContainer onLogout={handleLogout} />
+      </div>
+    </TranslationProvider>
   );
 }
 

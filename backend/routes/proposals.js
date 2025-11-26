@@ -79,9 +79,16 @@ const defineRoutes = () => {
       const anonymousValue = anonymous ? 1 : 0;
       const privateValue = isPrivate ? 1 : 0;
       
+      // Handle numeric fields - convert empty strings to null and parse values properly
+      let estimatedBudgetValue = estimatedBudget === '' || estimatedBudget === undefined || estimatedBudget === null ? null : parseFloat(estimatedBudget);
+      if (isNaN(estimatedBudgetValue)) estimatedBudgetValue = null;
+      
+      let targetParticipantsValue = targetParticipants === '' || targetParticipants === undefined || targetParticipants === null ? null : parseInt(targetParticipants);
+      if (isNaN(targetParticipantsValue)) targetParticipantsValue = null;
+      
       const values = [
-        title, description, justification, estimatedBudget, proposedDates,
-        targetParticipants, suggestedVendors, attachments, submittedBy,
+        title, description, justification, estimatedBudgetValue, proposedDates,
+        targetParticipantsValue, suggestedVendors, attachments, submittedBy,
         anonymousValue, privateValue
       ];
       
@@ -173,14 +180,22 @@ const defineRoutes = () => {
       const anonymousValue = anonymous !== undefined ? (anonymous ? 1 : 0) : currentProposal.anonymous;
       const privateValue = isPrivate !== undefined ? (isPrivate ? 1 : 0) : currentProposal.private;
       
-      // Handle numeric fields - convert empty strings to null
-      const estimatedBudgetValue = estimatedBudget !== undefined ? 
+      // Handle numeric fields - convert empty strings to null and parse values properly
+      let estimatedBudgetValue = estimatedBudget !== undefined ? 
         (estimatedBudget === '' || estimatedBudget === null ? null : estimatedBudget) : 
         currentProposal.estimatedbudget;
+      if (estimatedBudgetValue !== null) {
+        estimatedBudgetValue = parseFloat(estimatedBudgetValue);
+        if (isNaN(estimatedBudgetValue)) estimatedBudgetValue = null;
+      }
         
-      const targetParticipantsValue = targetParticipants !== undefined ? 
+      let targetParticipantsValue = targetParticipants !== undefined ? 
         (targetParticipants === '' || targetParticipants === null ? null : targetParticipants) : 
         currentProposal.targetparticipants;
+      if (targetParticipantsValue !== null) {
+        targetParticipantsValue = parseInt(targetParticipantsValue);
+        if (isNaN(targetParticipantsValue)) targetParticipantsValue = null;
+      }
 
       const values = [
         title || currentProposal.title,

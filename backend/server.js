@@ -12,7 +12,7 @@ const { Server } = require('socket.io');
 
 const app = express();
 const PORT = process.env.PORT || process.env.BACKEND_PORT || 5002;
-const SECRET_KEY = 'eventhub_secret_key';
+const SECRET_KEY = process.env.SECRET_KEY || process.env.JWT_SECRET_PROD || 'eventhub_secret_key';
 
 // Import database module
 const { client, initializeDatabase, insertSampleData } = require('./modules/database');
@@ -35,7 +35,7 @@ function authorizeAdmin(req, res, next) {
 }
 
 // Import route modules
-const { router: authRouter, setDatabaseClient: setAuthDatabaseClient, authenticateToken } = require('./routes/auth');
+const { router: authRouter, setDatabaseClient: setAuthDatabaseClient, setSecretKey, authenticateToken } = require('./routes/auth');
 const { router: usersRouter, setDependencies: setUsersDependencies } = require('./routes/users');
 const { router: eventsRouter, setDependencies: setEventsDependencies } = require('./routes/events');
 const { router: proposalsRouter, setDependencies: setProposalsDependencies } = require('./routes/proposals');
@@ -46,12 +46,16 @@ const { router: eventRegistrationsRouter, setDependencies: setEventRegistrations
 const { router: generalRouter, setDependencies: setGeneralDependencies } = require('./routes/general');
 // Add settings route
 const { router: settingsRouter, setDependencies: setSettingsDependencies } = require('./routes/settings');
+// Add saved searches route
+const { router: savedSearchesRouter, setDependencies: setSavedSearchesDependencies } = require('./routes/savedSearches');
 
 // Import socket module
 const { initializeSocket, sendNotificationToUser } = require('./modules/socket');
 
 // Set up dependencies for route modules
 setAuthDatabaseClient(client);
+// Set SECRET_KEY for auth router
+setSecretKey(SECRET_KEY);
 setUsersDependencies(client, authenticateToken, authorizeAdmin);
 setEventsDependencies(client, authenticateToken);
 setProposalsDependencies(client, authenticateToken);
@@ -62,6 +66,8 @@ setEventRegistrationsDependencies(client, authenticateToken, authorizeAdmin);
 setGeneralDependencies(authenticateToken);
 // Add settings dependencies
 setSettingsDependencies(client, authenticateToken, authorizeAdmin);
+// Add saved searches dependencies
+setSavedSearchesDependencies(client, authenticateToken);
 
 // Use route modules
 app.use('/api/auth', authRouter);
@@ -73,13 +79,14 @@ app.use('/api/analytics', analyticsRouter);
 app.use('/api/gamification', gamificationRouter);
 app.use('/api/event-registrations', eventRegistrationsRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/saved-searches', savedSearchesRouter);
 app.use('/', generalRouter);
 
 // Create HTTP server and attach Socket.IO
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: "*", // In production, restrict this to your frontend domain
+    origin: process.env.CORS_ORIGIN || "*", // In production, restrict this to your frontend domain
     methods: ["GET", "POST"]
   }
 });

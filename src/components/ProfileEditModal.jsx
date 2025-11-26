@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { XIcon, MailIcon, PhoneIcon, CalendarIcon, MapPinIcon, BriefcaseIcon, DollarSignIcon } from './Icons';
 import { formatDateForInput } from '../utils/dateUtils';
+import { useTranslation } from '../translations/TranslationContext';
 
 const ProfileEditModal = ({ user, onClose, onSave }) => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -14,7 +16,8 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
     budgetPreference: '',
     profileVisibility: 'public',
     contactSharing: false,
-    participationHistory: false
+    participationHistory: false,
+    language: 'en'
   });
   
   const [errors, setErrors] = useState({});
@@ -34,7 +37,8 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
         budgetPreference: user.budgetPreference || '',
         profileVisibility: user.profileVisibility || 'public',
         contactSharing: user.contactSharing || false,
-        participationHistory: user.participationHistory || false
+        participationHistory: user.participationHistory || false,
+        language: user.language || 'en'
       });
     }
   }, [user]);
@@ -59,13 +63,13 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
     const newErrors = {};
     
     if (!formData.name.trim()) {
-      newErrors.name = 'Le nom est requis';
+      newErrors.name = t('common.required');
     }
     
     if (!formData.email.trim()) {
-      newErrors.email = 'L\'email est requis';
+      newErrors.email = t('common.required');
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'L\'email n\'est pas valide';
+      newErrors.email = t('common.invalidEmail');
     }
     
     setErrors(newErrors);
@@ -97,7 +101,7 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Modifier le Profil</h2>
+            <h2 className="text-2xl font-bold text-gray-900">{t('profileEdit.title')}</h2>
             <button 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -111,11 +115,11 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Left Column - Personal Information */}
               <div>
-                <h3 className="text-lg font-semibold mb-4">Informations personnelles</h3>
+                <h3 className="text-lg font-semibold mb-4">{t('profileEdit.personalInfo')}</h3>
                 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.name')}</label>
                     <input
                       type="text"
                       name="name"
@@ -125,12 +129,15 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         errors.name ? 'border-red-500' : 'border-gray-300'
                       }`}
                       disabled={saving}
+                      id="profile-name"
+                      placeholder={t('profileEdit.name')}
+                      autoComplete="name"
                     />
                     {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name}</p>}
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.email')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <MailIcon className="h-5 w-5 text-gray-400" />
@@ -144,13 +151,16 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                           errors.email ? 'border-red-500' : 'border-gray-300'
                         }`}
                         disabled={saving}
+                        id="profile-email"
+                        placeholder={t('profileEdit.email')}
+                        autoComplete="email"
                       />
                     </div>
                     {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email}</p>}
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.phone')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <PhoneIcon className="h-5 w-5 text-gray-400" />
@@ -162,12 +172,15 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         onChange={handleChange}
                         className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         disabled={saving}
+                        id="profile-phone"
+                        placeholder={t('profileEdit.phone')}
+                        autoComplete="tel"
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Date d'arrivée</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.joinDate')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <CalendarIcon className="h-5 w-5 text-gray-400" />
@@ -179,12 +192,14 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         onChange={handleChange}
                         className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         disabled={saving}
+                        id="profile-join-date"
+                        autoComplete="bday"
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Localisation</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.location')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <MapPinIcon className="h-5 w-5 text-gray-400" />
@@ -196,6 +211,9 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         onChange={handleChange}
                         className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         disabled={saving}
+                        id="profile-location"
+                        placeholder={t('profileEdit.location')}
+                        autoComplete="address-level2"
                       />
                     </div>
                   </div>
@@ -204,11 +222,11 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
               
               {/* Right Column - Professional Information */}
               <div>
-                <h3 className="text-lg font-semibold mb-4">Informations professionnelles</h3>
+                <h3 className="text-lg font-semibold mb-4">{t('profileEdit.professionalInfo')}</h3>
                 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Département</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.department')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <BriefcaseIcon className="h-5 w-5 text-gray-400" />
@@ -220,12 +238,15 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         onChange={handleChange}
                         className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         disabled={saving}
+                        id="profile-department"
+                        placeholder={t('profileEdit.department')}
+                        autoComplete="organization"
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Poste</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.position')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <BriefcaseIcon className="h-5 w-5 text-gray-400" />
@@ -237,12 +258,15 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         onChange={handleChange}
                         className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         disabled={saving}
+                        id="profile-position"
+                        placeholder={t('profileEdit.position')}
+                        autoComplete="organization-title"
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Budget préféré (€/mois)</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.budget')}</label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <DollarSignIcon className="h-5 w-5 text-gray-400" />
@@ -254,22 +278,45 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         onChange={handleChange}
                         className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         disabled={saving}
+                        id="profile-budget"
+                        placeholder={t('profileEdit.budget')}
+                        autoComplete="transaction-currency"
                       />
                     </div>
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Visibilité du profil</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.visibility')}</label>
                     <select
                       name="profileVisibility"
                       value={formData.profileVisibility}
                       onChange={handleChange}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       disabled={saving}
+                      id="profile-visibility"
+                      aria-label={t('profileEdit.visibility')}
                     >
-                      <option value="public">Public</option>
-                      <option value="members">Membres uniquement</option>
-                      <option value="private">Privé</option>
+                      <option value="public">{t('profile.public')}</option>
+                      <option value="members">{t('profile.members')}</option>
+                      <option value="private">{t('profile.private')}</option>
+                    </select>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('language.title')}</label>
+                    <select
+                      name="language"
+                      value={formData.language}
+                      onChange={handleChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      disabled={saving}
+                      id="profile-language"
+                      aria-label={t('language.title')}
+                    >
+                      <option value="en">{t('language.english')}</option>
+                      <option value="fr">{t('language.french')}</option>
+                      <option value="es">{t('language.spanish')}</option>
+                      <option value="pt">{t('language.portuguese')}</option>
                     </select>
                   </div>
                   
@@ -284,7 +331,7 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         disabled={saving}
                       />
                       <label className="ml-2 block text-sm text-gray-700">
-                        Partager mes coordonnées
+                        {t('profileEdit.contactSharing')}
                       </label>
                     </div>
                     
@@ -298,7 +345,7 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                         disabled={saving}
                       />
                       <label className="ml-2 block text-sm text-gray-700">
-                        Rendre visible mon historique de participation
+                        {t('profileEdit.participation')}
                       </label>
                     </div>
                   </div>
@@ -313,7 +360,7 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                 onClick={onClose}
                 disabled={saving}
               >
-                Annuler
+                {t('profileEdit.cancel')}
               </button>
               <button 
                 type="submit"
@@ -326,9 +373,9 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Enregistrement...
+                    {t('profileEdit.saving')}
                   </>
-                ) : 'Enregistrer'}
+                ) : t('profileEdit.save')}
               </button>
             </div>
           </form>

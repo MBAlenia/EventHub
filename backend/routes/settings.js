@@ -140,6 +140,90 @@ router.get('/export', authMiddlewareArray, adminMiddlewareArray, async (req, res
   }
 });
 
+// Get system statistics
+router.get('/stats', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
+  try {
+    // Check if client is properly initialized
+    if (!client) {
+      console.error('Database client not initialized');
+      return res.status(500).json({ error: 'Database connection not available' });
+    }
+    
+    // Get user statistics
+    const userStats = await client.query(`
+      SELECT 
+        COUNT(*) as total_users,
+        COUNT(CASE WHEN role = 'admin' THEN 1 END) as admin_count,
+        COUNT(CASE WHEN role = 'organizer' THEN 1 END) as organizer_count,
+        COUNT(CASE WHEN role = 'member' THEN 1 END) as member_count,
+        COUNT(CASE WHEN joindate >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as new_users_30_days
+      FROM users
+    `);
+      
+    // Get event statistics
+    const eventStats = await client.query(`
+      SELECT 
+        COUNT(*) as total_events,
+        COUNT(CASE WHEN status = 'confirmed' THEN 1 END) as confirmed_events,
+        COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_events,
+        COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_events,
+        COUNT(CASE WHEN date >= CURRENT_DATE THEN 1 END) as upcoming_events,
+        COALESCE(SUM(participants), 0) as total_participants
+      FROM events
+    `);
+      
+    // Get proposal statistics
+    const proposalStats = await client.query(`
+      SELECT 
+        COUNT(*) as total_proposals,
+        COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_proposals,
+        COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_proposals,
+        COUNT(CASE WHEN status = 'voting' THEN 1 END) as voting_proposals
+      FROM proposals
+    `);
+      
+    // Get system health
+    const systemHealth = await client.query(`
+      SELECT 
+        COUNT(*) as total_notifications,
+        COUNT(CASE WHEN read = 0 THEN 1 END) as unread_notifications
+      FROM notifications
+    `);
+      
+    res.json({
+      users: userStats.rows[0] || {
+        total_users: 0,
+        admin_count: 0,
+        organizer_count: 0,
+        member_count: 0,
+        new_users_30_days: 0
+      },
+      events: eventStats.rows[0] || {
+        total_events: 0,
+        confirmed_events: 0,
+        completed_events: 0,
+        cancelled_events: 0,
+        upcoming_events: 0,
+        total_participants: 0
+      },
+      proposals: proposalStats.rows[0] || {
+        total_proposals: 0,
+        approved_proposals: 0,
+        rejected_proposals: 0,
+        voting_proposals: 0
+      },
+      system: systemHealth.rows[0] || {
+        total_notifications: 0,
+        unread_notifications: 0
+      }
+    });
+  } catch (err) {
+    console.error('Error fetching system stats:', err.message);
+    console.error('Stack trace:', err.stack);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+  
 // Import application data
 router.post('/import', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
   try {

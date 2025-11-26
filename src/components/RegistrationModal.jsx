@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { XIcon, MailIcon, LockIcon, UserIcon } from './Icons';
 import { authAPI } from '../api';
+import { useTranslation } from '../translations/TranslationContext';
 
 const RegistrationModal = ({ onClose, onLoginClick }) => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -30,32 +32,32 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
 
   const validateForm = () => {
     if (!formData.name.trim()) {
-      setError('Le nom est requis');
+      setError(t('common.required'));
       return false;
     }
     
     if (!formData.email.trim()) {
-      setError('L\'email est requis');
+      setError(t('common.required'));
       return false;
     }
     
     if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      setError('L\'email n\'est pas valide');
+      setError(t('common.invalidEmail'));
       return false;
     }
     
     if (!formData.password) {
-      setError('Le mot de passe est requis');
+      setError(t('common.required'));
       return false;
     }
     
     if (formData.password.length < 6) {
-      setError('Le mot de passe doit contenir au moins 6 caractères');
+      setError(t('common.passwordTooShort'));
       return false;
     }
     
     if (formData.password !== formData.confirmPassword) {
-      setError('Les mots de passe ne correspondent pas');
+      setError(t('common.passwordsDoNotMatch'));
       return false;
     }
     
@@ -91,7 +93,7 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
       }, 2000);
     } catch (err) {
       console.error('Registration error:', err);
-      setError(err.message || 'Erreur lors de l\'inscription. Veuillez réessayer.');
+      setError(err.message || t('common.registrationError'));
     } finally {
       setLoading(false);
     }
@@ -102,12 +104,12 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Inscription</h2>
+            <h2 className="text-2xl font-bold text-gray-900">{t('common.register')}</h2>
             <button 
               onClick={() => onClose()}
               className="text-gray-400 hover:text-gray-600 transition-colors"
               disabled={loading}
-              aria-label="Fermer"
+              aria-label={t('common.close')}
             >
               <XIcon />
             </button>
@@ -120,8 +122,8 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
                 </svg>
               </div>
-              <h3 className="text-xl font-medium text-gray-900 mb-2">Inscription réussie!</h3>
-              <p className="text-gray-600">Vous allez être connecté automatiquement...</p>
+              <h3 className="text-xl font-medium text-gray-900 mb-2">{t('common.registrationSuccess')}</h3>
+              <p className="text-gray-600">{t('common.loggingInAutomatically')}</p>
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
@@ -133,7 +135,7 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
               
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.name')}</label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <UserIcon className="h-5 w-5 text-gray-400" />
@@ -144,16 +146,17 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                       value={formData.name}
                       onChange={handleChange}
                       className="block w-full pl-10 pr-3 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      placeholder="Votre nom"
+                      placeholder={t('common.fullNamePlaceholder')}
                       required
                       disabled={loading}
+                      id="registration-name"
                       autoComplete="name"
                     />
                   </div>
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.email')}</label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <MailIcon className="h-5 w-5 text-gray-400" />
@@ -167,13 +170,14 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                       placeholder="votre@email.com"
                       required
                       disabled={loading}
+                      id="registration-email"
                       autoComplete="email"
                     />
                   </div>
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.password')}</label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <LockIcon className="h-5 w-5 text-gray-400" />
@@ -187,6 +191,7 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                       placeholder="••••••••"
                       required
                       disabled={loading}
+                      id="registration-password"
                       autoComplete="new-password"
                     />
                     <button
@@ -194,7 +199,7 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute inset-y-0 right-0 pr-3 flex items-center"
                       disabled={loading}
-                      aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                      aria-label={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                     >
                       {showPassword ? (
                         <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -208,11 +213,11 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                       )}
                     </button>
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">Le mot de passe doit contenir au moins 6 caractères</p>
+                  <p className="mt-1 text-xs text-gray-500">{t('common.passwordRequirements')}</p>
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Confirmer le mot de passe</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.confirmPassword')}</label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <LockIcon className="h-5 w-5 text-gray-400" />
@@ -233,7 +238,7 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                       onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                       className="absolute inset-y-0 right-0 pr-3 flex items-center"
                       disabled={loading}
-                      aria-label={showConfirmPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                      aria-label={showConfirmPassword ? t('common.hidePassword') : t('common.showPassword')}
                     >
                       {showConfirmPassword ? (
                         <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,22 +267,22 @@ const RegistrationModal = ({ onClose, onLoginClick }) => {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
-                      Inscription en cours...
+                      {t('common.registering')}
                     </>
-                  ) : 'S\'inscrire'}
+                  ) : t('common.register')}
                 </button>
               </div>
               
               <div className="mt-4 text-center">
                 <p className="text-sm text-gray-600">
-                  Vous avez déjà un compte?{' '}
+                  {t('common.alreadyHaveAccount')}{' '}
                   <button 
                     type="button"
                     onClick={onLoginClick}
                     className="font-medium text-blue-600 hover:text-blue-500"
                     disabled={loading}
                   >
-                    Se connecter
+                    {t('header.login')}
                   </button>
                 </p>
               </div>

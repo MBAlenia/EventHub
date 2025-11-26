@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { XIcon } from './Icons';
 import { formatDateForInput } from '../utils/dateUtils';
 
-const UserManagementModal = ({ user, onClose, onSave }) => {
+const UserManagementModal = ({ user, onClose, onSave, onError }) => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -71,13 +71,21 @@ const UserManagementModal = ({ user, onClose, onSave }) => {
     e.preventDefault();
     // Basic validation
     if (!formData.name || !formData.email) {
-      alert('Veuillez remplir tous les champs obligatoires (Nom, Email).');
+      if (typeof onError === 'function') {
+        onError('Erreur', 'Veuillez remplir tous les champs obligatoires (Nom, Email).');
+      } else {
+        console.log('Veuillez remplir tous les champs obligatoires (Nom, Email).');
+      }
       return;
     }
     
     // If it's a new user and no password is provided
     if (!user && !formData.password) {
-      alert('Veuillez fournir un mot de passe pour le nouvel utilisateur.');
+      if (typeof onError === 'function') {
+        onError('Erreur', 'Veuillez fournir un mot de passe pour le nouvel utilisateur.');
+      } else {
+        console.log('Veuillez fournir un mot de passe pour le nouvel utilisateur.');
+      }
       return;
     }
     
@@ -112,6 +120,9 @@ const UserManagementModal = ({ user, onClose, onSave }) => {
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
+                  id="user-name"
+                  placeholder="Nom complet"
+                  autoComplete="name"
                 />
               </div>
 
@@ -124,6 +135,9 @@ const UserManagementModal = ({ user, onClose, onSave }) => {
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
+                  id="user-email"
+                  placeholder="email@entreprise.com"
+                  autoComplete="email"
                 />
               </div>
 
@@ -137,6 +151,9 @@ const UserManagementModal = ({ user, onClose, onSave }) => {
                     onChange={handleChange}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                     required={!user}
+                    id="user-password"
+                    placeholder="Mot de passe"
+                    autoComplete="new-password"
                   />
                 </div>
               )}
@@ -148,6 +165,8 @@ const UserManagementModal = ({ user, onClose, onSave }) => {
                   value={formData.role}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  id="user-role"
+                  aria-label="Rôle"
                 >
                   <option value="member">Membre</option>
                   <option value="organizer">Organisateur</option>
@@ -163,6 +182,9 @@ const UserManagementModal = ({ user, onClose, onSave }) => {
                   value={formData.department}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  id="user-department"
+                  placeholder="Département"
+                  autoComplete="organization"
                 />
               </div>
 

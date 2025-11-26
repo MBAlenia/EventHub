@@ -18,7 +18,7 @@ const defineRoutes = () => {
   // Get all events with optional filtering
   router.get('/', async (req, res) => {
     try {
-      const { search, category, startDate, endDate } = req.query;
+      const { search, category, startDate, endDate, status, minParticipants, maxParticipants, organizer, location } = req.query;
       
       // Base query
       let query = 'SELECT * FROM events';
@@ -40,6 +40,40 @@ const defineRoutes = () => {
         values.push(category);
       }
       
+      // Add status filter
+      if (status && status !== 'all') {
+        const statusIndex = values.length + 1;
+        conditions.push(`status = $${statusIndex}`);
+        values.push(status);
+      }
+      
+      // Add organizer filter
+      if (organizer) {
+        const organizerIndex = values.length + 1;
+        conditions.push(`organizer ILIKE $${organizerIndex}`);
+        values.push(`%${organizer}%`);
+      }
+      
+      // Add location filter
+      if (location) {
+        const locationIndex = values.length + 1;
+        conditions.push(`location ILIKE $${locationIndex}`);
+        values.push(`%${location}%`);
+      }
+      
+      // Add participant count filters
+      if (minParticipants) {
+        const minParticipantsIndex = values.length + 1;
+        conditions.push(`participants >= $${minParticipantsIndex}`);
+        values.push(minParticipants);
+      }
+      
+      if (maxParticipants) {
+        const maxParticipantsIndex = values.length + 1;
+        conditions.push(`participants <= $${maxParticipantsIndex}`);
+        values.push(maxParticipants);
+      }
+      
       // Add date range filter
       if (startDate || endDate) {
         if (startDate) {
@@ -58,6 +92,9 @@ const defineRoutes = () => {
       if (conditions.length > 0) {
         query += ' WHERE ' + conditions.join(' AND ');
       }
+      
+      // Add ORDER BY clause
+      query += ' ORDER BY date ASC';
       
       const result = await client.query(query, values);
       
@@ -200,13 +237,37 @@ const defineRoutes = () => {
       const accommodationProvidedValue = accommodationProvided ? 1 : 0;
       const insuranceProvidedValue = insuranceProvided ? 1 : 0;
       
+      // Convert empty strings to null for integer columns and parse values properly
+      let maxParticipantsValue = maxParticipants === '' || maxParticipants === undefined || maxParticipants === null ? null : parseInt(maxParticipants);
+      if (isNaN(maxParticipantsValue)) maxParticipantsValue = null;
+      
+      let minParticipantsValue = minParticipants === '' || minParticipants === undefined || minParticipants === null ? null : parseInt(minParticipants);
+      if (isNaN(minParticipantsValue)) minParticipantsValue = null;
+      
+      let budgetValue = budget === '' || budget === undefined || budget === null ? null : parseFloat(budget);
+      if (isNaN(budgetValue)) budgetValue = null;
+      
+      let difficultyValue = difficulty === '' || difficulty === undefined || difficulty === null ? null : parseInt(difficulty);
+      if (isNaN(difficultyValue)) difficultyValue = null;
+      
+      let pricePerParticipantValue = pricePerParticipant === '' || pricePerParticipant === undefined || pricePerParticipant === null ? null : parseFloat(pricePerParticipant);
+      if (isNaN(pricePerParticipantValue)) pricePerParticipantValue = null;
+      
+      let depositRequiredValue = depositRequired === '' || depositRequired === undefined || depositRequired === null ? null : parseFloat(depositRequired);
+      if (isNaN(depositRequiredValue)) depositRequiredValue = null;
+
+      // Handle date fields, converting empty strings to null for proper database handling
+      const dateValue = date === '' || date === undefined || date === null ? null : date;
+      const endDateValue = endDate === '' || endDate === undefined || endDate === null ? null : endDate;
+      const registrationDeadlineValue = registrationDeadline === '' || registrationDeadline === undefined || registrationDeadline === null ? null : registrationDeadline;
+      
       const values = [
-        title, description, date, time, endDate, endTime, location, organizer,
-        maxParticipants, minParticipants, budget, status, category, image,
-        registrationDeadline, waitlistEnabledValue, allowPlusOnesValue, departmentRestriction,
-        prerequisites, difficulty, dressCode, transportProvidedValue, accommodationProvidedValue,
-        mealsIncluded, insuranceProvidedValue, contactEmergency, pricePerParticipant,
-        depositRequired, paymentMethods, cancellationPolicy, additionalFees,
+        title, description, dateValue, time, endDateValue, endTime, location, organizer,
+        maxParticipantsValue, minParticipantsValue, budgetValue, status, category, image,
+        registrationDeadlineValue, waitlistEnabledValue, allowPlusOnesValue, departmentRestriction,
+        prerequisites, difficultyValue, dressCode, transportProvidedValue, accommodationProvidedValue,
+        mealsIncluded, insuranceProvidedValue, contactEmergency, pricePerParticipantValue,
+        depositRequiredValue, paymentMethods, cancellationPolicy, additionalFees,
         eventType, recurrencePattern, externalPartners, createdBy, approvedBy, approvedAt
       ];
       
@@ -375,37 +436,66 @@ const defineRoutes = () => {
       const accommodationProvidedValue = accommodationProvided !== undefined ? (accommodationProvided ? 1 : 0) : getEventResult.rows[0].accommodationprovided;
       const insuranceProvidedValue = insuranceProvided !== undefined ? (insuranceProvided ? 1 : 0) : getEventResult.rows[0].insuranceprovided;
       
-      // Handle numeric fields - convert empty strings to null
-      const maxParticipantsValue = maxParticipants !== undefined ? 
+      // Handle numeric fields - convert empty strings to null and parse values properly
+      let maxParticipantsValue = maxParticipants !== undefined ? 
         (maxParticipants === '' || maxParticipants === null ? null : maxParticipants) : 
         getEventResult.rows[0].maxparticipants;
+      if (maxParticipantsValue !== null) {
+        maxParticipantsValue = parseInt(maxParticipantsValue);
+        if (isNaN(maxParticipantsValue)) maxParticipantsValue = null;
+      }
         
-      const minParticipantsValue = minParticipants !== undefined ? 
+      let minParticipantsValue = minParticipants !== undefined ? 
         (minParticipants === '' || minParticipants === null ? null : minParticipants) : 
         getEventResult.rows[0].minparticipants;
+      if (minParticipantsValue !== null) {
+        minParticipantsValue = parseInt(minParticipantsValue);
+        if (isNaN(minParticipantsValue)) minParticipantsValue = null;
+      }
         
-      const budgetValue = budget !== undefined ? 
+      let budgetValue = budget !== undefined ? 
         (budget === '' || budget === null ? null : budget) : 
         getEventResult.rows[0].budget;
+      if (budgetValue !== null) {
+        budgetValue = parseFloat(budgetValue);
+        if (isNaN(budgetValue)) budgetValue = null;
+      }
         
-      const pricePerParticipantValue = pricePerParticipant !== undefined ? 
+      let pricePerParticipantValue = pricePerParticipant !== undefined ? 
         (pricePerParticipant === '' || pricePerParticipant === null ? null : pricePerParticipant) : 
         getEventResult.rows[0].priceperparticipant;
+      if (pricePerParticipantValue !== null) {
+        pricePerParticipantValue = parseFloat(pricePerParticipantValue);
+        if (isNaN(pricePerParticipantValue)) pricePerParticipantValue = null;
+      }
         
-      const difficultyValue = difficulty !== undefined ? 
+      let difficultyValue = difficulty !== undefined ? 
         (difficulty === '' || difficulty === null ? null : difficulty) : 
         getEventResult.rows[0].difficulty;
+      if (difficultyValue !== null) {
+        difficultyValue = parseInt(difficultyValue);
+        if (isNaN(difficultyValue)) difficultyValue = null;
+      }
         
-      const depositRequiredValue = depositRequired !== undefined ? 
+      let depositRequiredValue = depositRequired !== undefined ? 
         (depositRequired === '' || depositRequired === null ? null : depositRequired) : 
         getEventResult.rows[0].depositrequired;
+      if (depositRequiredValue !== null) {
+        depositRequiredValue = parseFloat(depositRequiredValue);
+        if (isNaN(depositRequiredValue)) depositRequiredValue = null;
+      }
 
+      // Handle date fields, converting empty strings to null for proper database handling
+      const dateValue = date !== undefined ? (date === '' || date === null ? null : date) : getEventResult.rows[0].date;
+      const endDateValue = endDate !== undefined ? (endDate === '' || endDate === null ? null : endDate) : getEventResult.rows[0].enddate;
+      const registrationDeadlineValue = registrationDeadline !== undefined ? (registrationDeadline === '' || registrationDeadline === null ? null : registrationDeadline) : getEventResult.rows[0].registrationdeadline;
+      
       const values = [
         title || getEventResult.rows[0].title,
         description || getEventResult.rows[0].description,
-        date || getEventResult.rows[0].date,
+        dateValue,
         time || getEventResult.rows[0].time,
-        endDate || getEventResult.rows[0].enddate,
+        endDateValue,
         endTime || getEventResult.rows[0].endtime,
         location || getEventResult.rows[0].location,
         organizer || getEventResult.rows[0].organizer,
@@ -415,7 +505,7 @@ const defineRoutes = () => {
         status || getEventResult.rows[0].status,
         category || getEventResult.rows[0].category,
         image || getEventResult.rows[0].image,
-        registrationDeadline || getEventResult.rows[0].registrationdeadline,
+        registrationDeadlineValue,
         waitlistEnabledValue,
         allowPlusOnesValue,
         departmentRestriction || getEventResult.rows[0].departmentrestriction,
@@ -557,7 +647,7 @@ const defineRoutes = () => {
       const voteResult = await client.query(checkVoteQuery, [id, userId]);
       
       if (voteResult.rows.length > 0) {
-        return res.status(400).json({ error: 'User has already voted for this event' });
+        return res.status(400).json({ error: 'ALREADY_VOTED', message: 'User has already voted for this event' });
       }
       
       // Record the vote
@@ -576,6 +666,35 @@ const defineRoutes = () => {
       // Get updated event
       const updatedEventResult = await client.query(getEventQuery, [id]);
       const updatedEvent = updatedEventResult.rows[0];
+      
+      // Create notification for the event organizer
+      try {
+        const getUserQuery = 'SELECT * FROM users WHERE id = $1';
+        const userResult = await client.query(getUserQuery, [userId]);
+        
+        if (userResult.rows.length > 0) {
+          const user = userResult.rows[0];
+          const insertNotificationQuery = `
+            INSERT INTO notifications (userId, title, message, type, read, timestamp)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING *
+          `;
+          
+          const notificationValues = [
+            updatedEvent.organizer, // Assuming organizer is stored as user ID
+            'Nouveau vote',
+            `${user.name} a voté pour votre événement "${updatedEvent.title}"`,
+            'info',
+            0, // unread
+            new Date().toISOString()
+          ];
+          
+          await client.query(insertNotificationQuery, notificationValues);
+        }
+      } catch (notificationError) {
+        console.error('Error creating vote notification:', notificationError);
+        // Continue execution even if notification fails
+      }
       
       res.json({ 
         success: true, 

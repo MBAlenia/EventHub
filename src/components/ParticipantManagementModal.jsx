@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { XIcon, UsersIcon, SearchIcon, TrashIcon } from './Icons';
-import api from '../api';
+import { XIcon, SearchIcon, UsersIcon, TrashIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { eventsAPI, usersAPI } from '../api';
 
-const ParticipantManagementModal = ({ event, onClose, onUpdateEvent }) => {
+const ParticipantManagementModal = ({ event, onClose, onUpdateEvent, onSuccess, onError }) => {
   const [participants, setParticipants] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,15 +17,19 @@ const ParticipantManagementModal = ({ event, onClose, onUpdateEvent }) => {
       try {
         setLoading(true);
         // Get event participants
-        const eventParticipants = await api.eventsAPI.getEventParticipants(event.id);
+        const eventParticipants = await eventsAPI.getEventParticipants(event.id);
         setParticipants(eventParticipants);
         
         // Get all users for the add participant dropdown
-        const users = await api.usersAPI.getAllUsers();
+        const users = await usersAPI.getAllUsers();
         setAllUsers(users);
       } catch (error) {
         console.error('Error fetching data:', error);
-        alert('Erreur lors du chargement des données');
+        if (typeof onError === 'function') {
+          onError('Erreur', 'Erreur lors du chargement des données');
+        } else {
+          console.error('Erreur lors du chargement des données');
+        }
       } finally {
         setLoading(false);
       }
@@ -42,17 +47,21 @@ const ParticipantManagementModal = ({ event, onClose, onUpdateEvent }) => {
   // Add a participant to the event
   const handleAddParticipant = async () => {
     if (!selectedUser) {
-      alert('Veuillez sélectionner un utilisateur');
+      if (typeof onError === 'function') {
+        onError('Erreur', 'Veuillez sélectionner un utilisateur');
+      } else {
+        console.log('Veuillez sélectionner un utilisateur');
+      }
       return;
     }
 
     try {
       setAddingParticipant(true);
       // Add participant to event
-      await api.eventsAPI.addParticipant(event.id, selectedUser);
+      await eventsAPI.addParticipant(event.id, selectedUser);
       
       // Refresh participants list
-      const updatedParticipants = await api.eventsAPI.getEventParticipants(event.id);
+      const updatedParticipants = await eventsAPI.getEventParticipants(event.id);
       setParticipants(updatedParticipants);
       
       // Update the event in the parent component
@@ -64,10 +73,18 @@ const ParticipantManagementModal = ({ event, onClose, onUpdateEvent }) => {
       // Reset selection
       setSelectedUser('');
       setSearchQuery('');
-      alert('Participant ajouté avec succès');
+      if (typeof onSuccess === 'function') {
+        onSuccess('Succès', 'Participant ajouté avec succès');
+      } else {
+        console.log('Participant ajouté avec succès');
+      }
     } catch (error) {
       console.error('Error adding participant:', error);
-      alert('Erreur lors de l\'ajout du participant: ' + error.message);
+      if (typeof onError === 'function') {
+        onError('Erreur', 'Erreur lors de l\'ajout du participant: ' + error.message);
+      } else {
+        console.error('Erreur lors de l\'ajout du participant: ' + error.message);
+      }
     } finally {
       setAddingParticipant(false);
     }
@@ -81,10 +98,10 @@ const ParticipantManagementModal = ({ event, onClose, onUpdateEvent }) => {
 
     try {
       // Remove participant from event
-      await api.eventsAPI.removeParticipant(event.id, userId);
+      await eventsAPI.removeParticipant(event.id, userId);
       
       // Refresh participants list
-      const updatedParticipants = await api.eventsAPI.getEventParticipants(event.id);
+      const updatedParticipants = await eventsAPI.getEventParticipants(event.id);
       setParticipants(updatedParticipants);
       
       // Update the event in the parent component
@@ -93,10 +110,18 @@ const ParticipantManagementModal = ({ event, onClose, onUpdateEvent }) => {
         onUpdateEvent(updatedEvent);
       }
       
-      alert('Participant retiré avec succès');
+      if (typeof onSuccess === 'function') {
+        onSuccess('Succès', 'Participant retiré avec succès');
+      } else {
+        console.log('Participant retiré avec succès');
+      }
     } catch (error) {
       console.error('Error removing participant:', error);
-      alert('Erreur lors du retrait du participant: ' + error.message);
+      if (typeof onError === 'function') {
+        onError('Erreur', 'Erreur lors du retrait du participant: ' + error.message);
+      } else {
+        console.error('Erreur lors du retrait du participant: ' + error.message);
+      }
     }
   };
 

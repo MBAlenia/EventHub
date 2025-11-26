@@ -16,9 +16,13 @@ import CreateProposalModal from './CreateProposalModal';
 import EventDetailsModal from './EventDetailsModal';
 import EditEventModal from './EditEventModal';
 import ParticipantManagementModal from './ParticipantManagementModal';
-import api from '../api';
+import NotificationPanel from './NotificationPanel';
+import ErrorMessageModal from './ErrorMessageModal';
+import { authAPI, usersAPI, eventsAPI, proposalsAPI, notificationsAPI, analyticsAPI, gamificationAPI } from '../api';
+import { useTranslation } from '../translations/TranslationContext';
 
 const EventHubContainer = ({ onLogout }) => {
+  const { t, changeLanguage } = useTranslation();
   const [activeTab, setActiveTab] = useState('events');
   const [userRole, setUserRole] = useState('member');
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -49,12 +53,17 @@ const EventHubContainer = ({ onLogout }) => {
   const [proposalsForVoting, setProposalsForVoting] = useState([]);
   const [averageSatisfaction, setAverageSatisfaction] = useState(0);
   const [selectedDate, setSelectedDate] = useState(new Date()); // Add missing state for CalendarTab
+  
+  // Error modal state
+  const [showErrorModal, setShowErrorModal] = useState(false);
+  const [errorModalTitle, setErrorModalTitle] = useState('');
+  const [errorModalMessage, setErrorModalMessage] = useState('');
 
   // Fetch current user data
   useEffect(() => {
     const fetchCurrentUser = async () => {
       try {
-        const userData = await api.authAPI.getCurrentUser();
+        const userData = await authAPI.getCurrentUser();
         
         // Parse JSON strings to arrays/objects for the ProfileModal
         const formattedUser = {
@@ -68,7 +77,10 @@ const EventHubContainer = ({ onLogout }) => {
           profileVisibility: userData.profilevisibility || userData.profileVisibility,
           contactSharing: userData.contactsharing !== undefined ? userData.contactsharing : userData.contactSharing,
           participationHistory: userData.participationhistory !== undefined ? userData.participationhistory : userData.participationHistory,
-          twoFactorEnabled: userData.twofactorenabled !== undefined ? userData.twofactorenabled : userData.twoFactorEnabled
+          twoFactorEnabled: userData.twofactorenabled !== undefined ? userData.twofactorenabled : userData.twoFactorEnabled,
+          language: userData.language || 'en',
+          lastActivity: userData.lastactivity || userData.lastActivity,
+          status: userData.status || 'active'
         };
         
         setCurrentUser(formattedUser);
@@ -86,8 +98,13 @@ const EventHubContainer = ({ onLogout }) => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch events
-        const eventsData = await api.eventsAPI.getAllEvents();
+        // Fetch events with filters
+        const eventsData = await eventsAPI.getAllEvents({
+          search: searchQuery,
+          category: selectedCategory,
+          startDate: startDateFilter,
+          endDate: endDateFilter
+        });
         setEvents(eventsData);
         
         // Set upcoming events (events in the future)
@@ -96,7 +113,7 @@ const EventHubContainer = ({ onLogout }) => {
         setUpcomingEvents(upcoming);
         
         // Fetch proposals
-        const proposalsData = await api.proposalsAPI.getAllProposals();
+        const proposalsData = await proposalsAPI.getAllProposals();
         setProposals(proposalsData);
         setProposalsForVoting(proposalsData);
       } catch (err) {
@@ -105,14 +122,14 @@ const EventHubContainer = ({ onLogout }) => {
     };
     
     fetchData();
-  }, []);
+  }, [searchQuery, selectedCategory, startDateFilter, endDateFilter]);
 
   // Fetch notifications data
   useEffect(() => {
     const fetchNotificationsData = async () => {
       if (currentUser) {
         try {
-          const notificationsData = await api.notificationsAPI.getAllNotifications();
+          const notificationsData = await notificationsAPI.getAllNotifications();
           setNotifications(notificationsData);
           setUnreadNotifications(notificationsData.filter(n => !n.read).length);
         } catch (err) {
@@ -129,7 +146,7 @@ const EventHubContainer = ({ onLogout }) => {
     const fetchMembersData = async () => {
       if (currentUser && userRole === 'admin') {
         try {
-          const membersData = await api.usersAPI.getAllUsers();
+          const membersData = await usersAPI.getAllUsers();
           setMembers(membersData);
           setActiveMembers(membersData);
         } catch (err) {
@@ -146,7 +163,7 @@ const EventHubContainer = ({ onLogout }) => {
     const fetchAnalyticsData = async () => {
       if (currentUser && userRole !== 'member') {
         try {
-          const analyticsData = await api.analyticsAPI.getAllAnalytics();
+          const analyticsData = await analyticsAPI.getAllAnalytics();
           setAnalytics(analyticsData);
           
           // Set average satisfaction from analytics data
@@ -162,6 +179,22 @@ const EventHubContainer = ({ onLogout }) => {
     
     fetchAnalyticsData();
   }, [currentUser, userRole]);
+
+  // Fetch gamification data
+  useEffect(() => {
+    const fetchGamificationData = async () => {
+      if (currentUser) {
+        try {
+          const gamificationData = await gamificationAPI.getUserData(currentUser.id);
+          // Process gamification data as needed
+        } catch (err) {
+          console.error('Error fetching gamification data:', err);
+        }
+      }
+    };
+    
+    fetchGamificationData();
+  }, [currentUser]);
 
   // Filter events based on search query, category, and date range
   const filterEvents = (events) => {
@@ -183,6 +216,13 @@ const EventHubContainer = ({ onLogout }) => {
       
       return matchesSearch && matchesCategory && matchesStartDate && matchesEndDate;
     });
+  };
+
+  // Helper function to show error modal
+  const showError = (title, message) => {
+    setErrorModalTitle(title);
+    setErrorModalMessage(message);
+    setShowErrorModal(true);
   };
 
   // Get filtered events
@@ -211,91 +251,147 @@ const EventHubContainer = ({ onLogout }) => {
         <div className="max-w-7xl mx-auto px-6">
           <nav className="flex gap-8 overflow-x-auto">
             <button
-              onClick={() => setActiveTab('events')}
+              onClick={() => {
+                // Reset filters when changing tabs
+                setSearchQuery('');
+                setSelectedCategory('all');
+                setStartDateFilter('');
+                setEndDateFilter('');
+                setActiveTab('events');
+              }}
               className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                 activeTab === 'events'
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-600 hover:text-gray-900'
               }`}
             >
-              📅 Événements confirmés
+              {t('nav.events')}
             </button>
             <button
-              onClick={() => setActiveTab('my-events')}
+              onClick={() => {
+                // Reset filters when changing tabs
+                setSearchQuery('');
+                setSelectedCategory('all');
+                setStartDateFilter('');
+                setEndDateFilter('');
+                setActiveTab('my-events');
+              }}
               className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                 activeTab === 'my-events'
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-600 hover:text-gray-900'
               }`}
             >
-              🗓️ Mes événements
+              {t('nav.myEvents')}
             </button>
             <button
-              onClick={() => setActiveTab('calendar')}
+              onClick={() => {
+                // Reset filters when changing tabs
+                setSearchQuery('');
+                setSelectedCategory('all');
+                setStartDateFilter('');
+                setEndDateFilter('');
+                setActiveTab('calendar');
+              }}
               className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                 activeTab === 'calendar'
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-600 hover:text-gray-900'
               }`}
             >
-              📆 Calendrier
+              {t('nav.calendar')}
             </button>
             {isProposalsTabEnabled && (
               <button
-                onClick={() => setActiveTab('proposals')}
+                onClick={() => {
+                  // Reset filters when changing tabs
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                  setStartDateFilter('');
+                  setEndDateFilter('');
+                  setActiveTab('proposals');
+                }}
                 className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                   activeTab === 'proposals'
                     ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-gray-600 hover:text-gray-900'
                 }`}
               >
-                💡 Propositions
+                {t('nav.proposals')}
               </button>
             )}
             <button
-              onClick={() => setActiveTab('gamification')}
+              onClick={() => {
+                // Reset filters when changing tabs
+                setSearchQuery('');
+                setSelectedCategory('all');
+                setStartDateFilter('');
+                setEndDateFilter('');
+                setActiveTab('gamification');
+              }}
               className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                 activeTab === 'gamification'
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-600 hover:text-gray-900'
               }`}
             >
-              🏆 Gamification
+              🏆 {t('nav.gamification')}
             </button>
             {userRole !== 'member' && (
               <button
-                onClick={() => setActiveTab('analytics')}
+                onClick={() => {
+                  // Reset filters when changing tabs
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                  setStartDateFilter('');
+                  setEndDateFilter('');
+                  setActiveTab('analytics');
+                }}
                 className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                   activeTab === 'analytics'
                     ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-gray-600 hover:text-gray-900'
                 }`}
               >
-                📊 Statistiques
+                {t('nav.analytics')}
               </button>
             )}
             {userRole === 'admin' && (
               <button
-                onClick={() => setActiveTab('members')}
+                onClick={() => {
+                  // Reset filters when changing tabs
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                  setStartDateFilter('');
+                  setEndDateFilter('');
+                  setActiveTab('members');
+                }}
                 className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                   activeTab === 'members'
                     ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-gray-600 hover:text-gray-900'
                 }`}
               >
-                👥 Gestion des membres
+                {t('nav.members')}
               </button>
             )}
             {userRole === 'admin' && (
               <button
-                onClick={() => setActiveTab('admin')}
+                onClick={() => {
+                  // Reset filters when changing tabs
+                  setSearchQuery('');
+                  setSelectedCategory('all');
+                  setStartDateFilter('');
+                  setEndDateFilter('');
+                  setActiveTab('admin');
+                }}
                 className={`py-4 px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap ${
                   activeTab === 'admin'
                     ? 'border-blue-600 text-blue-600'
                     : 'border-transparent text-gray-600 hover:text-gray-900'
                 }`}
               >
-                ⚙️ Administration
+                {t('nav.admin')}
               </button>
             )}
           </nav>
@@ -328,6 +424,7 @@ const EventHubContainer = ({ onLogout }) => {
             setEndDateFilter={setEndDateFilter}
             currentUser={currentUser}
             setEvents={setEvents}
+            showError={showError}
           />
         )}
         
@@ -348,6 +445,7 @@ const EventHubContainer = ({ onLogout }) => {
             setEndDateFilter={setEndDateFilter}
             currentUser={currentUser}
             setEvents={setEvents}
+            showError={showError}
           />
         )}
         
@@ -356,6 +454,7 @@ const EventHubContainer = ({ onLogout }) => {
             events={events}
             selectedDate={selectedDate}
             setSelectedDate={setSelectedDate}
+            showError={showError}
           />
         )}
         
@@ -374,13 +473,17 @@ const EventHubContainer = ({ onLogout }) => {
             endDateFilter={endDateFilter}
             setEndDateFilter={setEndDateFilter}
             currentUser={currentUser}
-          />
-        )}
+          onVoteSuccess={showError}
+          onVoteError={showError}
+        />
+      )}
         
         {activeTab === 'gamification' && (
           <GamificationTab
             currentUser={currentUser}
             members={members}
+            onPointsUpdate={showError}
+            onPointsError={showError}
           />
         )}
         
@@ -388,6 +491,7 @@ const EventHubContainer = ({ onLogout }) => {
           <AnalyticsTab
             analytics={analytics}
             userRole={userRole}
+            showError={showError}
           />
         )}
         
@@ -396,8 +500,53 @@ const EventHubContainer = ({ onLogout }) => {
             members={members}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
-          />
-        )}
+            onUpdateMember={async (id, updatedMemberData) => {
+              try {
+                // Call the API to update the member
+                const updatedMember = await usersAPI.updateUser(id, updatedMemberData);
+                
+                // Update the member in the local state
+                const updatedMembers = members.map(member => 
+                  member.id === id ? updatedMember : member
+                );
+                setMembers(updatedMembers);
+                setActiveMembers(updatedMembers);
+              } catch (error) {
+                console.error('Update member error:', error);
+                throw error;
+              }
+            }}
+            onDeleteMember={async (id) => {
+              try {
+                // Call the API to delete the member
+                await usersAPI.deleteUser(id);
+                
+                // Remove the member from the local state
+                const updatedMembers = members.filter(member => member.id !== id);
+                setMembers(updatedMembers);
+                setActiveMembers(updatedMembers);
+              } catch (error) {
+                console.error('Delete member error:', error);
+                throw error;
+              }
+            }}
+            onCreateMember={async (newMemberData) => {
+              try {
+                // Call the API to create the member
+                const newMember = await usersAPI.createUser(newMemberData);
+                
+                // Add the new member to the local state
+                const updatedMembers = [...members, newMember];
+                setMembers(updatedMembers);
+                setActiveMembers(updatedMembers);
+              } catch (error) {
+                console.error('Create member error:', error);
+                throw error;
+              }
+            }}
+          onError={showError}
+        />
+      )}
         
         {activeTab === 'admin' && userRole === 'admin' && (
           <AdminTab 
@@ -416,6 +565,7 @@ const EventHubContainer = ({ onLogout }) => {
             setUserRole(user.role);
             setShowLoginModal(false);
           }}
+          onLoginError={showError}
         />
       )}
       
@@ -437,8 +587,15 @@ const EventHubContainer = ({ onLogout }) => {
           onClose={() => setShowProfileEditModal(false)}
           onSave={async (updatedUserData) => {
             try {
+              // Change the language immediately if it was updated
+              if (updatedUserData.language && updatedUserData.language !== currentUser.language) {
+                changeLanguage(updatedUserData.language);
+                // Update the language in localStorage as well
+                localStorage.setItem('language', updatedUserData.language);
+              }
+              
               // Call the API to update the user profile
-              const updatedUser = await api.usersAPI.updateUser(currentUser.id, updatedUserData);
+              const updatedUser = await authAPI.updateUser(updatedUserData);
               
               // Update the current user in the local state
               setCurrentUser(updatedUser);
@@ -446,10 +603,24 @@ const EventHubContainer = ({ onLogout }) => {
               // Close the edit modal
               setShowProfileEditModal(false);
               
-              alert('Profil mis à jour avec succès.');
+              // Add a small delay to ensure the UI updates properly
+              setTimeout(() => {
+                setActiveTab(activeTab);
+              }, 50);
+              
+              // Show success message using the proper error handling mechanism
+              if (typeof showError === 'function') {
+                showError(t('common.success'), t('profile.updated'));
+              } else {
+                console.log(t('profile.updated'));
+              }
             } catch (error) {
               console.error('Update profile error:', error);
-              alert('Erreur lors de la mise à jour du profil: ' + error.message);
+              if (typeof showError === 'function') {
+                showError(t('profile.error'), t('profile.updateError') + ': ' + error.message);
+              } else {
+                console.error(t('profile.updateError') + ': ' + error.message);
+              }
             }
           }}
         />
@@ -458,7 +629,19 @@ const EventHubContainer = ({ onLogout }) => {
       {showCreateEventModal && (
         <CreateEventModal
           onClose={() => setShowCreateEventModal(false)}
-          onCreate={(newEvent) => setEvents([...events, newEvent])}
+          onSubmit={async (newEvent) => {
+            try {
+              // Call the API to create the event
+              const createdEvent = await eventsAPI.createEvent(newEvent);
+              
+              // Add the created event to the local state
+              setEvents([...events, createdEvent]);
+              setShowCreateEventModal(false);
+            } catch (error) {
+              console.error('Error creating event:', error);
+              showError(t('events.error'), t('events.createError') + ': ' + error.message);
+            }
+          }}
         />
       )}
       
@@ -486,7 +669,7 @@ const EventHubContainer = ({ onLogout }) => {
                 
                 if (isRegistered) {
                   // Unregister user from the event
-                  await api.eventsAPI.unregisterFromEvent(event.id, currentUser.id);
+                  await eventsAPI.unregisterFromEvent(event.id, currentUser.id);
                   
                   // Update the event's participant count
                   const updatedEvents = events.map(e => 
@@ -499,10 +682,14 @@ const EventHubContainer = ({ onLogout }) => {
                     setSelectedEvent({...selectedEvent, participants: selectedEvent.participants - 1});
                   }
                   
-                  alert(`Désinscription réussie de l'événement: ${event.title}`);
+                  if (typeof showError === 'function') {
+                    showError(t('events.success'), t('events.unregistered', { title: event.title }));
+                  } else {
+                    console.log(t('events.unregistered', { title: event.title }));
+                  }
                 } else {
                   // Register user for the event
-                  await api.eventsAPI.registerForEvent(event.id, currentUser.id);
+                  await eventsAPI.registerForEvent(event.id, currentUser.id);
                   
                   // Update the event's participant count
                   const updatedEvents = events.map(e => 
@@ -515,14 +702,25 @@ const EventHubContainer = ({ onLogout }) => {
                     setSelectedEvent({...selectedEvent, participants: selectedEvent.participants + 1});
                   }
                   
-                  alert(`Inscription réussie à l'événement: ${event.title}`);
+                  if (typeof showError === 'function') {
+                    showError(t('events.success'), t('events.registered', { title: event.title }));
+                  } else {
+                    console.log(t('events.registered', { title: event.title }));
+                  }
                 }
               } else {
-                alert('Vous devez être connecté pour vous inscrire à un événement.');
+                showError(t('events.error'), t('events.loginToRegister'));
               }
             } catch (error) {
               console.error('Registration error:', error);
-              alert('Erreur lors de l\'inscription à l\'événement');
+              // Check if it's a specific error we want to handle nicely
+              if (error.message.includes('User already registered for this event')) {
+                showError(t('events.registrationError'), t('events.alreadyRegistered'));
+              } else if (error.message.includes('Event is full')) {
+                showError(t('events.registrationError'), t('events.eventFull'));
+              } else {
+                showError(t('events.registrationError'), t('events.registrationError'));
+              }
             }
           }}
           onModify={(event) => {
@@ -533,9 +731,9 @@ const EventHubContainer = ({ onLogout }) => {
           }}
           onCancel={async (event) => {
             try {
-              if (window.confirm(`Êtes-vous sûr de vouloir annuler l'événement "${event.title}" ?`)) {
+              if (window.confirm(t('events.confirmCancel', { title: event.title }))) {
                 // Call the API to cancel the event (update status to cancelled)
-                await api.eventsAPI.cancelEvent(event.id);
+                await eventsAPI.cancelEvent(event.id);
                 
                 // Update the event in the local state
                 const updatedEvents = events.map(e => 
@@ -548,18 +746,22 @@ const EventHubContainer = ({ onLogout }) => {
                   setSelectedEvent({...selectedEvent, status: 'cancelled'});
                 }
                 
-                alert(`L'événement "${event.title}" a été annulé avec succès.`);
+                if (typeof showError === 'function') {
+                  showError(t('events.success'), t('events.cancelled', { title: event.title }));
+                } else {
+                  console.log(t('events.cancelled', { title: event.title }));
+                }
               }
             } catch (error) {
               console.error('Cancel event error:', error);
-              alert('Erreur lors de l\'annulation de l\'événement');
+              showError(t('events.error'), t('events.cancelError'));
             }
           }}
           onDelete={async (event) => {
             try {
-              if (window.confirm(`Êtes-vous sûr de vouloir supprimer définitivement l'événement "${event.title}" ?`)) {
+              if (window.confirm(t('events.confirmDelete', { title: event.title }))) {
                 // Call the API to delete the event
-                await api.eventsAPI.deleteEvent(event.id);
+                await eventsAPI.deleteEvent(event.id);
                 
                 // Remove the event from the local state
                 const updatedEvents = events.filter(e => e.id !== event.id);
@@ -569,11 +771,15 @@ const EventHubContainer = ({ onLogout }) => {
                 setShowEventDetails(false);
                 setSelectedEvent(null);
                 
-                alert(`L'événement "${event.title}" a été supprimé avec succès.`);
+                if (typeof showError === 'function') {
+                  showError(t('events.success'), t('events.deleted', { title: event.title }));
+                } else {
+                  console.log(t('events.deleted', { title: event.title }));
+                }
               }
             } catch (error) {
               console.error('Delete event error:', error);
-              alert('Erreur lors de la suppression de l\'événement');
+              showError(t('events.error'), t('events.deleteError'));
             }
           }}
           onManageParticipants={(event) => {
@@ -582,7 +788,7 @@ const EventHubContainer = ({ onLogout }) => {
             setShowEventDetails(false);
             setShowParticipantManagementModal(true);
           }}
-
+          showError={showError}
         />
       )}
 
@@ -618,7 +824,7 @@ const EventHubContainer = ({ onLogout }) => {
           onSave={async (eventId, updatedEventData) => {
             try {
               // Call the API to update the event
-              const updatedEvent = await api.eventsAPI.updateEvent(eventId, updatedEventData);
+              const updatedEvent = await eventsAPI.updateEvent(eventId, updatedEventData);
               
               // Update the event in the local state
               const updatedEvents = events.map(e => 
@@ -635,15 +841,64 @@ const EventHubContainer = ({ onLogout }) => {
               setShowEditEventModal(false);
               setSelectedEvent(null);
               
-              alert(`L'événement "${updatedEvent.title}" a été mis à jour avec succès.`);
+              if (typeof showError === 'function') {
+                showError(t('events.success'), t('events.updated', { title: updatedEvent.title }));
+              } else {
+                console.log(t('events.updated', { title: updatedEvent.title }));
+              }
             } catch (error) {
               console.error('Update event error:', error);
-              alert('Erreur lors de la mise à jour de l\'événement: ' + error.message);
+              if (typeof showError === 'function') {
+                showError(t('events.error'), t('events.updateError') + ': ' + error.message);
+              } else {
+                console.log(t('events.updateError') + ': ' + error.message);
+              }
+            }
+          }}
+          showError={showError}
+        />
+      )}
+
+      {showNotifications && (
+        <NotificationPanel
+          currentUser={currentUser}
+          notifications={notifications}
+          setNotifications={setNotifications}
+          setUnreadNotifications={setUnreadNotifications}
+          onClose={() => setShowNotifications(false)}
+        />
+      )}
+      
+      {showErrorModal && (
+        <ErrorMessageModal
+          title={errorModalTitle}
+          message={errorModalMessage}
+          onClose={() => setShowErrorModal(false)}
+        />
+      )}
+      
+      {showParticipantManagementModal && selectedEvent && (
+        <ParticipantManagementModal
+          event={selectedEvent}
+          onClose={() => {
+            setShowParticipantManagementModal(false);
+            setSelectedEvent(null);
+          }}
+          onUpdateEvent={(updatedEvent) => {
+            // Update the event in the local state
+            const updatedEvents = events.map(e => 
+              e.id === updatedEvent.id ? updatedEvent : e
+            );
+            setEvents(updatedEvents);
+            
+            // Update the selected event if it's the same one
+            if (selectedEvent && selectedEvent.id === updatedEvent.id) {
+              setSelectedEvent(updatedEvent);
             }
           }}
         />
       )}
-
+      
     </div>
   );
 };

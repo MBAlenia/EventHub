@@ -11,22 +11,25 @@ import {
   UtensilsIcon,
   AwardIcon
 } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
 
 const Sidebar = ({ activeTab, setActiveTab, userRole }) => {
+  const { t } = useTranslation();
+  
   const menuItems = [
-    { id: 'events', label: 'Événements', icon: CalendarIcon, roles: ['member', 'organizer', 'admin'] },
-    { id: 'proposals', label: 'Propositions', icon: UsersIcon, roles: ['member', 'organizer', 'admin'] },
-    { id: 'analytics', label: 'Statistiques', icon: TrendingUpIcon, roles: ['organizer', 'admin'] },
-    { id: 'members', label: 'Membres', icon: UserIcon, roles: ['admin'] },
-    { id: 'admin', label: 'Administration', icon: ShieldIcon, roles: ['admin'] }
+    { id: 'events', label: t('nav.events'), icon: CalendarIcon, roles: ['member', 'organizer', 'admin'] },
+    { id: 'proposals', label: t('nav.proposals'), icon: UsersIcon, roles: ['member', 'organizer', 'admin'] },
+    { id: 'analytics', label: t('nav.analytics'), icon: TrendingUpIcon, roles: ['organizer', 'admin'] },
+    { id: 'members', label: t('nav.members'), icon: UserIcon, roles: ['admin'] },
+    { id: 'admin', label: t('nav.admin'), icon: ShieldIcon, roles: ['admin'] }
   ];
 
   const categoryItems = [
-    { id: 'all', label: 'Toutes les catégories', icon: null },
-    { id: 'professional', label: 'Professionnel', icon: BriefcaseIcon },
-    { id: 'transport', label: 'Transport', icon: CarIcon },
-    { id: 'food', label: 'Restauration', icon: UtensilsIcon },
-    { id: 'recreation', label: 'Loisirs', icon: AwardIcon }
+    { id: 'all', label: t('events.allCategories'), icon: null },
+    { id: 'professional', label: t('categories.professional'), icon: BriefcaseIcon },
+    { id: 'transport', label: t('categories.transport'), icon: CarIcon },
+    { id: 'food', label: t('categories.food'), icon: UtensilsIcon },
+    { id: 'recreation', label: t('categories.recreation'), icon: AwardIcon }
   ];
 
   const filteredMenuItems = menuItems.filter(item => item.roles.includes(userRole));
@@ -61,7 +64,7 @@ const Sidebar = ({ activeTab, setActiveTab, userRole }) => {
           
           <div className="mt-10">
             <h3 className="px-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">
-              Catégories
+              {t('categories.title')}
             </h3>
             <div className="mt-2 space-y-1">
               {categoryItems.map((item) => {
@@ -91,10 +94,10 @@ const Sidebar = ({ activeTab, setActiveTab, userRole }) => {
             </div>
             <div className="ml-3">
               <p className="text-sm font-medium text-gray-700 group-hover:text-gray-900">
-                Paramètres
+                {t('sidebar.settings')}
               </p>
               <p className="text-xs font-medium text-gray-500 group-hover:text-gray-700">
-                Gérer le compte
+                {t('sidebar.manageAccount')}
               </p>
             </div>
           </div>

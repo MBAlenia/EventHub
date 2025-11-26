@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { MailIcon, LockIcon, EyeIcon, EyeOffIcon } from './Icons';
 import { authAPI } from '../api';
 import RegistrationModal from './RegistrationModal';
+import { useTranslation } from '../translations/TranslationContext';
 
-const LoginPage = ({ onLoginSuccess }) => {
+const LoginPage = ({ onLoginSuccess, showError }) => {
+  const { t } = useTranslation();
   const [loginForm, setLoginForm] = useState({ email: '', password: '', rememberMe: false });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +26,7 @@ const LoginPage = ({ onLoginSuccess }) => {
       onLoginSuccess(response.user);
     } catch (err) {
       console.error('Login error:', err);
-      setError('Identifiants invalides. Veuillez réessayer.');
+      setError(t('common.invalidCredentials'));
     }
   };
 
@@ -47,20 +49,21 @@ const LoginPage = ({ onLoginSuccess }) => {
       // 2. Handle the callback with the authentication token
       // 3. Log the user in with that token
       
-      // For demonstration purposes, we'll show an alert and then simulate a successful login
-      alert('Windows SSO login would be initiated here. In a real implementation, this would redirect to your organization\'s SSO provider.');
-      
-      // Simulate successful login (this would normally come from the SSO callback)
+      // For demonstration purposes, we'll simulate a successful SSO login
       // In a real implementation, you would get the SSO token and user email from the SSO provider
-      // const ssoToken = 'mock-sso-token'; // This would come from the SSO provider
-      // const userEmail = 'user@company.com'; // This would come from the SSO provider
-      // const response = await authAPI.ssoLogin({ ssoToken, userEmail });
-      // localStorage.setItem('token', response.token);
-      // localStorage.setItem('user', JSON.stringify(response.user));
-      // onLoginSuccess(response.user);
+      const ssoToken = 'mock-sso-token'; // This would come from the SSO provider
+      const userEmail = 'user@company.com'; // This would come from the SSO provider
+      const response = await authAPI.ssoLogin({ ssoToken, userEmail });
+      
+      // Store token and user data in localStorage
+      localStorage.setItem('token', response.token);
+      localStorage.setItem('user', JSON.stringify(response.user));
+      
+      // Call the success callback
+      onLoginSuccess(response.user);
     } catch (err) {
       console.error('SSO Login error:', err);
-      setError('Échec de l\'authentification Windows. Veuillez réessayer.');
+      setError(t('login.ssoFailed'));
     }
   };
 
@@ -71,13 +74,13 @@ const LoginPage = ({ onLoginSuccess }) => {
           <div className="w-16 h-16 bg-white bg-opacity-20 rounded-full flex items-center justify-center mx-auto mb-4">
             <span className="text-white text-2xl font-bold">E</span>
           </div>
-          <h1 className="text-3xl font-bold text-white">EventHub</h1>
-          <p className="text-blue-100 mt-2">Plateforme d'événements collaborative</p>
+          <h1 className="text-3xl font-bold text-white">{t('header.title')}</h1>
+          <p className="text-blue-100 mt-2">{t('header.platform')}</p>
         </div>
         
         <div className="p-8">
-          <h2 className="text-2xl font-bold text-gray-900 text-center mb-2">Connexion</h2>
-          <p className="text-gray-600 text-center mb-8">Connectez-vous à votre compte</p>
+          <h2 className="text-2xl font-bold text-gray-900 text-center mb-2">{t('header.login')}</h2>
+          <p className="text-gray-600 text-center mb-8">{t('common.loginDescription')}</p>
           
           {error && (
             <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
@@ -88,7 +91,7 @@ const LoginPage = ({ onLoginSuccess }) => {
           <form onSubmit={handleLogin}>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.email')}</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <MailIcon className="h-5 w-5 text-gray-400" />
@@ -98,15 +101,16 @@ const LoginPage = ({ onLoginSuccess }) => {
                     value={loginForm.email}
                     onChange={(e) => setLoginForm({...loginForm, email: e.target.value})}
                     className="block w-full pl-10 pr-3 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="votre@email.com"
+                    placeholder={t('common.emailPlaceholder')}
                     required
                     autoComplete="email"
+                    id="login-email"
                   />
                 </div>
               </div>
-              
+
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('common.password')}</label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <LockIcon className="h-5 w-5 text-gray-400" />
@@ -115,16 +119,17 @@ const LoginPage = ({ onLoginSuccess }) => {
                     type={showPassword ? "text" : "password"}
                     value={loginForm.password}
                     onChange={(e) => setLoginForm({...loginForm, password: e.target.value})}
-                    className="block w-full pl-10 pr-10 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="••••••••"
+                    className="block w-full pl-10 pr-12 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder={t('common.passwordPlaceholder')}
                     required
                     autoComplete="current-password"
+                    id="login-password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                    aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                    aria-label={showPassword ? t('common.hidePassword') : t('common.showPassword')}
                   >
                     {showPassword ? (
                       <EyeOffIcon className="h-5 w-5 text-gray-400" />
@@ -146,13 +151,13 @@ const LoginPage = ({ onLoginSuccess }) => {
                     className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                   />
                   <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-700">
-                    Se souvenir de moi
+                    {t('common.rememberMe')}
                   </label>
                 </div>
                 
                 <div className="text-sm">
                   <a href="#" className="font-medium text-blue-600 hover:text-blue-500">
-                    Mot de passe oublié?
+                    {t('common.forgotPassword')}
                   </a>
                 </div>
               </div>
@@ -163,7 +168,7 @@ const LoginPage = ({ onLoginSuccess }) => {
                 type="submit"
                 className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
-                Se connecter
+                {t('header.login')}
               </button>
             </div>
           </form>
@@ -175,31 +180,34 @@ const LoginPage = ({ onLoginSuccess }) => {
               </div>
               <div className="relative flex justify-center text-sm">
                 <span className="px-2 bg-white text-gray-500">
-                  Ou continuer avec
+                  {t('common.orContinueWith')}
                 </span>
               </div>
             </div>
             
             <div className="mt-6">
-              <button
-                onClick={handleWindowsSSOLogin}
-                className="w-full flex justify-center items-center py-3 px-4 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-              >
-                <WindowsIcon />
-                <span className="ml-2">Se connecter avec Windows</span>
-              </button>
+              <div className="relative" title={t('login.ssoNotImplemented')}>
+                <button
+                  onClick={handleWindowsSSOLogin}
+                  className="w-full flex justify-center items-center py-3 px-4 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-400 bg-gray-100 cursor-not-allowed"
+                  disabled
+                >
+                  <WindowsIcon />
+                  <span className="ml-2">{t('login.windowsSSO')}</span>
+                </button>
+              </div>
             </div>
           </div>
           
           <div className="mt-8 text-center">
             <p className="text-sm text-gray-600">
-              Vous n'avez pas de compte?{' '}
+              {t('common.noAccount')}{' '}
               <button 
                 type="button"
                 onClick={() => setShowRegistration(true)}
                 className="font-medium text-blue-600 hover:text-blue-500"
               >
-                S'inscrire
+                {t('common.register')}
               </button>
             </p>
           </div>

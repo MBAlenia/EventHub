@@ -149,9 +149,21 @@ export const membersAPI = {
 
 // Events API
 export const eventsAPI = {
-  // Get all events
-  getAllEvents: async () => {
-    return apiRequest('/events');
+  // Get all events with optional filtering
+  getAllEvents: async (filters = {}) => {
+    const params = new URLSearchParams();
+    
+    // Add filters to query parameters
+    Object.keys(filters).forEach(key => {
+      if (filters[key] !== undefined && filters[key] !== null && filters[key] !== '') {
+        params.append(key, filters[key]);
+      }
+    });
+    
+    const queryString = params.toString();
+    const url = queryString ? `/events?${queryString}` : '/events';
+    
+    return apiRequest(url);
   },
   
   // Get event by ID
@@ -182,15 +194,7 @@ export const eventsAPI = {
     });
   },
   
-  // Cancel an event (update status to cancelled)
-  cancelEvent: async (id) => {
-    return apiRequest(`/events/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ status: 'cancelled' }),
-    });
-  },
-  
-  // Register user for an event
+  // Register for an event
   registerForEvent: async (eventId, userId) => {
     return apiRequest(`/event-registrations/${eventId}/register`, {
       method: 'POST',
@@ -198,7 +202,7 @@ export const eventsAPI = {
     });
   },
   
-  // Unregister user from an event
+  // Unregister from an event
   unregisterFromEvent: async (eventId, userId) => {
     return apiRequest(`/event-registrations/${eventId}/unregister`, {
       method: 'POST',
@@ -206,12 +210,33 @@ export const eventsAPI = {
     });
   },
   
-  // Get event participants
+  // Add event to favorites
+  addToFavorites: async (eventId, userId) => {
+    return apiRequest(`/event-registrations/${eventId}/favorite`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+  
+  // Remove event from favorites
+  removeFromFavorites: async (eventId, userId) => {
+    return apiRequest(`/event-registrations/${eventId}/unfavorite`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  },
+  
+  // Get user's favorite events
+  getUserFavorites: async (userId) => {
+    return apiRequest(`/event-registrations/user/${userId}/favorites`);
+  },
+  
+  // Get event participants (admin only)
   getEventParticipants: async (eventId) => {
     return apiRequest(`/event-registrations/${eventId}/participants`);
   },
-
-  // Add participant to event
+  
+  // Add participant to event (admin only)
   addParticipant: async (eventId, userId) => {
     return apiRequest(`/event-registrations/${eventId}/participants`, {
       method: 'POST',
@@ -219,21 +244,18 @@ export const eventsAPI = {
     });
   },
   
-  // Remove participant from event
+  // Remove participant from event (admin only)
   removeParticipant: async (eventId, userId) => {
     return apiRequest(`/event-registrations/${eventId}/participants/${userId}`, {
       method: 'DELETE',
     });
   },
   
-  // Add event to user's favorites
-  addToFavorites: async (eventId, userId) => {
-    // In a real implementation, this would add the event to user's favorites
-    // For now, we'll simulate the API call
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        resolve({ success: true, message: 'Event added to favorites' });
-      }, 500);
+  // Cancel an event
+  cancelEvent: async (id) => {
+    return apiRequest(`/events/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'cancelled' }),
     });
   },
   
@@ -343,6 +365,19 @@ export const analyticsAPI = {
   getDetailedAnalytics: async () => {
     return apiRequest('/analytics/detailed');
   },
+  
+  // Generate custom report
+  generateReport: async (reportData) => {
+    return apiRequest('/analytics/reports', {
+      method: 'POST',
+      body: JSON.stringify(reportData),
+    });
+  },
+  
+  // Export data as CSV
+  exportCSV: async (dataType) => {
+    return apiRequest(`/analytics/export/csv?dataType=${dataType}`);
+  },
 };
 
 // Gamification API
@@ -366,6 +401,93 @@ export const gamificationAPI = {
   },
 };
 
+// Saved Searches API
+export const savedSearchesAPI = {
+  // Get all saved searches for current user
+  getAllSavedSearches: async () => {
+    return apiRequest('/saved-searches');
+  },
+  
+  // Create a new saved search
+  createSavedSearch: async (savedSearchData) => {
+    return apiRequest('/saved-searches', {
+      method: 'POST',
+      body: JSON.stringify(savedSearchData),
+    });
+  },
+  
+  // Update a saved search
+  updateSavedSearch: async (id, savedSearchData) => {
+    return apiRequest(`/saved-searches/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(savedSearchData),
+    });
+  },
+  
+  // Delete a saved search
+  deleteSavedSearch: async (id) => {
+    return apiRequest(`/saved-searches/${id}`, {
+      method: 'DELETE',
+    });
+  },
+  
+  // Apply a saved search
+  applySavedSearch: async (id) => {
+    return apiRequest(`/saved-searches/${id}/apply`, {
+      method: 'POST',
+    });
+  },
+};
+
+// Admin API
+export const adminAPI = {
+  // Get system settings
+  getSystemSettings: async () => {
+    return apiRequest('/settings/system');
+  },
+  
+  // Update system settings
+  updateSystemSettings: async (settingsData) => {
+    return apiRequest('/settings/system', {
+      method: 'PUT',
+      body: JSON.stringify(settingsData),
+    });
+  },
+  
+  // Export data
+  exportData: async () => {
+    const response = await fetch(`${API_BASE_URL}/settings/export`, {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error(`API request failed with status ${response.status}`);
+    }
+    
+    return await response.blob();
+  },
+  
+  // Import data
+  importData: async (data) => {
+    return apiRequest('/settings/import', {
+      method: 'POST',
+      body: JSON.stringify({ data }),
+    });
+  },
+  
+  // Get system statistics
+  getSystemStats: async () => {
+    try {
+      return await apiRequest('/settings/stats');
+    } catch (error) {
+      console.error('API request failed:', error.message);
+      throw new Error('Internal server error');
+    }
+  },
+};
+
 // Export the base API functions
 export default {
   authAPI,
@@ -375,4 +497,6 @@ export default {
   notificationsAPI,
   analyticsAPI,
   gamificationAPI,
+  savedSearchesAPI,
+  adminAPI,
 };

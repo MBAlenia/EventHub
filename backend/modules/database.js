@@ -3,11 +3,11 @@ const bcrypt = require('bcrypt');
 
 // Database configuration
 const dbConfig = {
-  host: process.env.DB_HOST || 'postgres',
+  host: process.env.DB_HOST || 'localhost',
   port: process.env.DB_PORT || 5432,
-  database: process.env.DB_NAME || 'eventhub',
-  user: process.env.DB_USER || 'eventhub_user',
-  password: process.env.DB_PASSWORD || 'eventhub_password',
+  database: process.env.DB_NAME || process.env.POSTGRES_DB_PROD || 'eventhub',
+  user: process.env.DB_USER || process.env.POSTGRES_USER_PROD || 'eventhub_user',
+  password: process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD_PROD || 'eventhub_password',
 };
 
 // Create PostgreSQL client
@@ -42,6 +42,9 @@ const initializeDatabase = async (client) => {
         participationHistory BOOLEAN DEFAULT false,
         twoFactorEnabled BOOLEAN DEFAULT false,
         socialLogins TEXT,
+        language VARCHAR(10) DEFAULT 'en',
+        lastActivity TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        status VARCHAR(50) DEFAULT 'active',
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
@@ -198,6 +201,7 @@ const initializeDatabase = async (client) => {
         event_id INTEGER NOT NULL,
         user_id INTEGER NOT NULL,
         registration_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        is_favorite BOOLEAN DEFAULT false,
         FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
         UNIQUE(event_id, user_id)
@@ -206,6 +210,34 @@ const initializeDatabase = async (client) => {
     
     await client.query(createEventRegistrationsTable);
     console.log('Event registrations table created or already exists.');
+    
+    // Add is_favorite column if it doesn't exist (migration for existing databases)
+    try {
+      // First check if the column exists
+      const columnCheckQuery = `
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'event_registrations' AND column_name = 'is_favorite'
+      `;
+      
+      const columnCheckResult = await client.query(columnCheckQuery);
+      
+      if (columnCheckResult.rows.length === 0) {
+        // Column doesn't exist, add it
+        console.log('Adding is_favorite column to event_registrations table...');
+        const addIsFavoriteColumn = `
+          ALTER TABLE event_registrations 
+          ADD COLUMN is_favorite BOOLEAN DEFAULT false
+        `;
+        await client.query(addIsFavoriteColumn);
+        console.log('is_favorite column added to event_registrations table.');
+      } else {
+        console.log('is_favorite column already exists in event_registrations table.');
+      }
+    } catch (err) {
+      console.error('Error adding is_favorite column:', err.message);
+      // Continue execution even if migration fails
+    }
     
     // Create event_votes table
     const createEventVotesTable = `
@@ -222,6 +254,22 @@ const initializeDatabase = async (client) => {
     
     await client.query(createEventVotesTable);
     console.log('Event votes table created or already exists.');
+    
+    // Create saved_searches table
+    const createSavedSearchesTable = `
+      CREATE TABLE IF NOT EXISTS saved_searches (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        search_params JSONB NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `;
+    
+    await client.query(createSavedSearchesTable);
+    console.log('Saved searches table created or already exists.');
     
     // Create settings table
     const createSettingsTable = `
@@ -287,6 +335,12 @@ const insertSampleData = async (client, sendNotificationToUser) => {
 
 // Function to insert sample users
 const insertSampleUsers = async (client) => {
+  // Use relative dates instead of hardcoded dates
+  const currentDate = new Date();
+  const oneYearAgo = new Date(currentDate.getFullYear() - 1, currentDate.getMonth(), currentDate.getDate());
+  const twoYearsAgo = new Date(currentDate.getFullYear() - 2, currentDate.getMonth(), currentDate.getDate());
+  const sixMonthsAgo = new Date(currentDate.getFullYear(), currentDate.getMonth() - 6, currentDate.getDate());
+  
   const sampleUsers = [
     {
       name: 'Jean Dupont',
@@ -296,7 +350,7 @@ const insertSampleUsers = async (client) => {
       department: 'Marketing',
       position: 'Manager',
       phone: '06 12 34 56 78',
-      joinDate: '2020-01-15',
+      joinDate: twoYearsAgo.toISOString().split('T')[0], // 2 years ago
       location: 'Paris',
       interests: '["sport", "culture", "cuisine"]',
       budgetPreference: 50,
@@ -307,7 +361,9 @@ const insertSampleUsers = async (client) => {
       contactSharing: true,
       participationHistory: true,
       twoFactorEnabled: true,
-      socialLogins: '["google"]'
+      socialLogins: '["google"]',
+      lastActivity: new Date(currentDate.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+      status: 'active'
     },
     {
       name: 'Sarah Martin',
@@ -317,7 +373,7 @@ const insertSampleUsers = async (client) => {
       department: 'HR',
       position: 'Team Leader',
       phone: '06 98 76 54 32',
-      joinDate: '2019-03-22',
+      joinDate: oneYearAgo.toISOString().split('T')[0], // 1 year ago
       location: 'Lyon',
       interests: '["travel", "music", "reading"]',
       budgetPreference: 30,
@@ -328,7 +384,9 @@ const insertSampleUsers = async (client) => {
       contactSharing: true,
       participationHistory: true,
       twoFactorEnabled: false,
-      socialLogins: '["facebook"]'
+      socialLogins: '["facebook"]',
+      lastActivity: new Date(currentDate.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
+      status: 'active'
     },
     {
       name: 'Thomas Dubois',
@@ -338,7 +396,7 @@ const insertSampleUsers = async (client) => {
       department: 'IT',
       position: 'Developer',
       phone: '06 11 22 33 44',
-      joinDate: '2021-07-10',
+      joinDate: sixMonthsAgo.toISOString().split('T')[0], // 6 months ago
       location: 'Paris',
       interests: '["gaming", "technology", "movies"]',
       budgetPreference: 20,
@@ -349,7 +407,9 @@ const insertSampleUsers = async (client) => {
       contactSharing: false,
       participationHistory: true,
       twoFactorEnabled: true,
-      socialLogins: '[]'
+      socialLogins: '[]',
+      lastActivity: new Date(currentDate.getTime() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+      status: 'inactive'
     }
   ];
 
@@ -361,8 +421,8 @@ const insertSampleUsers = async (client) => {
         INSERT INTO users (
           name, email, password, role, department, position, phone, joinDate, location,
           interests, budgetPreference, availability, dietaryRestrictions, mobility,
-          profileVisibility, contactSharing, participationHistory, twoFactorEnabled, socialLogins
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+          profileVisibility, contactSharing, participationHistory, twoFactorEnabled, socialLogins, lastActivity, status
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
       `;
 
       // Convert boolean values to integers for PostgreSQL compatibility
@@ -374,7 +434,8 @@ const insertSampleUsers = async (client) => {
         user.name, user.email, hashedPassword, user.role, user.department, user.position,
         user.phone, user.joinDate, user.location, user.interests, user.budgetPreference,
         user.availability, user.dietaryRestrictions, user.mobility, user.profileVisibility,
-        contactSharingValue, participationHistoryValue, twoFactorEnabledValue, user.socialLogins
+        contactSharingValue, participationHistoryValue, twoFactorEnabledValue, user.socialLogins,
+        user.lastActivity, user.status
       ];
 
       await client.query(insertUserQuery, values);
@@ -394,6 +455,12 @@ const insertSampleNotifications = async (client, sendNotificationToUser) => {
     if (result.rows.length > 0) {
       const userId = result.rows[0].id;
       
+      // Use relative dates instead of hardcoded dates
+      const currentDate = new Date();
+      const fiveDaysAgo = new Date(currentDate.getTime() - 5 * 24 * 60 * 60 * 1000);
+      const threeDaysAgo = new Date(currentDate.getTime() - 3 * 24 * 60 * 60 * 1000);
+      const oneDayFuture = new Date(currentDate.getTime() + 1 * 24 * 60 * 60 * 1000);
+      
       const sampleNotifications = [
         {
           userId: userId,
@@ -401,7 +468,7 @@ const insertSampleNotifications = async (client, sendNotificationToUser) => {
           message: 'Un nouvel événement a été proposé : Weekend Ski Alpes',
           type: 'info',
           read: false,
-          timestamp: '2025-11-05T10:30:00Z'
+          timestamp: fiveDaysAgo.toISOString()
         },
         {
           userId: userId,
@@ -409,7 +476,7 @@ const insertSampleNotifications = async (client, sendNotificationToUser) => {
           message: 'Votre inscription à l\'événement \'Team Building Accrobranche\' a été confirmée',
           type: 'success',
           read: true,
-          timestamp: '2025-11-07T14:15:00Z'
+          timestamp: threeDaysAgo.toISOString()
         },
         {
           userId: userId,
@@ -417,7 +484,7 @@ const insertSampleNotifications = async (client, sendNotificationToUser) => {
           message: 'Votre événement \'Soirée Karaoké\' aura lieu demain à 19h',
           type: 'warning',
           read: false,
-          timestamp: '2025-11-21T09:00:00Z'
+          timestamp: oneDayFuture.toISOString()
         }
       ];
       

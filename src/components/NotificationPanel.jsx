@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { XIcon, CheckIcon, ClockIcon, AlertCircleIcon, InfoIcon } from './Icons';
-import api from '../api';
+import { XIcon, BellIcon, CheckIcon, TrashIcon, AlertCircleIcon, InfoIcon, ClockIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { notificationsAPI } from '../api';
 
 const NotificationPanel = ({ currentUser, onClose, notifications, setNotifications, setUnreadNotifications }) => {
   const [loading, setLoading] = useState(false);
@@ -8,7 +9,7 @@ const NotificationPanel = ({ currentUser, onClose, notifications, setNotificatio
   // Function to mark a notification as read
   const markAsRead = async (notificationId) => {
     try {
-      await api.notificationsAPI.markAsRead(notificationId);
+      await notificationsAPI.markAsRead(notificationId);
       // Update local state
       const updatedNotifications = notifications.map(notification => 
         notification.id === notificationId ? { ...notification, read: 1 } : notification
@@ -24,7 +25,7 @@ const NotificationPanel = ({ currentUser, onClose, notifications, setNotificatio
   const markAllAsRead = async () => {
     try {
       setLoading(true);
-      await api.notificationsAPI.markAllAsRead();
+      await notificationsAPI.markAllAsRead();
       // Update local state
       const updatedNotifications = notifications.map(notification => ({ ...notification, read: 1 }));
       setNotifications(updatedNotifications);
@@ -39,7 +40,7 @@ const NotificationPanel = ({ currentUser, onClose, notifications, setNotificatio
   // Function to mark a notification as unread
   const markAsUnread = async (notificationId) => {
     try {
-      await api.notificationsAPI.markAsUnread(notificationId);
+      await notificationsAPI.markAsUnread(notificationId);
       // Update local state
       const updatedNotifications = notifications.map(notification => 
         notification.id === notificationId ? { ...notification, read: 0 } : notification

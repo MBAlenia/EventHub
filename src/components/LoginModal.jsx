@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import api from '../api';
-import { XIcon, MailIcon, KeyIcon, EyeIcon, EyeOffIcon, LogInIcon } from './Icons';
+import { XIcon, MailIcon, LockIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { authAPI } from '../api';
 
-const LoginModal = ({ onClose, onLoginSuccess }) => {
+const LoginModal = ({ onClose, onLoginSuccess, onLoginError }) => {
+  const { t } = useTranslation();
   const [loginForm, setLoginForm] = useState({ email: '', password: '', rememberMe: false });
-  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async (e) => {
@@ -12,20 +13,51 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
     setIsLoading(true);
     
     try {
-      const response = await api.authAPI.login({
+      const response = await authAPI.login({
         email: loginForm.email,
         password: loginForm.password
       });
       
-      // Store token and user data in localStorage
+      // Store token and user data
       localStorage.setItem('token', response.token);
       localStorage.setItem('user', JSON.stringify(response.user));
       
       onLoginSuccess(response.user);
-      onClose();
-    } catch (err) {
-      console.error('Login error:', err);
-      alert('Login failed: ' + err.message);
+    } catch (error) {
+      console.error('Login error:', error);
+      if (typeof onLoginError === 'function') {
+        onLoginError(t('common.error'), t('login.error') + error.message);
+      } else {
+        console.error(t('login.error') + error.message);
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSSOLogin = async () => {
+    setIsLoading(true);
+    
+    try {
+      // In a real implementation, this would redirect to the SSO provider
+      // For now, we'll simulate a successful login
+      const response = await authAPI.ssoLogin({
+        provider: 'windows',
+        token: 'sso_token_example'
+      });
+      
+      // Store token and user data
+      localStorage.setItem('token', response.token);
+      localStorage.setItem('user', JSON.stringify(response.user));
+      
+      onLoginSuccess(response.user);
+    } catch (error) {
+      console.error('SSO login error:', error);
+      if (typeof onLoginError === 'function') {
+        onLoginError(t('common.error'), t('login.ssoError') + error.message);
+      } else {
+        console.error(t('login.ssoError') + error.message);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -36,7 +68,7 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Connexion</h2>
+            <h2 className="text-2xl font-bold text-gray-900">{t('header.login')}</h2>
             <button 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -48,7 +80,7 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
           <form onSubmit={handleLogin}>
             <div className="mb-4">
               <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
-                Email
+                {t('profileEdit.email')}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -68,28 +100,21 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
             
             <div className="mb-6">
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                Mot de passe
+                {t('common.password')}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <KeyIcon />
+                  <LockIcon />
                 </div>
                 <input
                   id="password"
-                  type={showPassword ? "text" : "password"}
+                  type="password"
                   value={loginForm.password}
                   onChange={(e) => setLoginForm({...loginForm, password: e.target.value})}
-                  className="w-full pl-10 pr-10 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
+                  className="w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   placeholder="••••••••"
                   required
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                >
-                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                </button>
               </div>
             </div>
             
@@ -103,12 +128,12 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
                   className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
                 />
                 <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-700">
-                  Se souvenir de moi
+                  {t('common.rememberMe')}
                 </label>
               </div>
               
               <a href="#" className="text-sm text-blue-600 hover:text-blue-800">
-                Mot de passe oublié ?
+                {t('common.forgotPassword')}
               </a>
             </div>
             
@@ -123,12 +148,14 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
-                  Connexion en cours...
+                  {t('common.loggingIn')}
                 </span>
               ) : (
                 <span className="flex items-center">
-                  <LogInIcon />
-                  <span className="ml-2">Se connecter</span>
+                  <svg className="h-6 w-6 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                  </svg>
+                  <span className="ml-2">{t('header.login')}</span>
                 </span>
               )}
             </button>
@@ -136,9 +163,9 @@ const LoginModal = ({ onClose, onLoginSuccess }) => {
           
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600">
-              Nouveau sur EventHub ?{' '}
+              {t('common.newToEventHub')}{' '}
               <a href="#" className="font-medium text-blue-600 hover:text-blue-800">
-                Créer un compte
+                {t('common.createAccount')}
               </a>
             </p>
           </div>

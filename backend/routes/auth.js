@@ -4,7 +4,14 @@ const jwt = require('jsonwebtoken');
 const { Client } = require('pg');
 
 const router = express.Router();
-const SECRET_KEY = 'eventhub_secret_key';
+// SECRET_KEY will be passed from server.js
+let SECRET_KEY = process.env.SECRET_KEY || process.env.JWT_SECRET_PROD || 'eventhub_secret_key';
+
+// Function to set the SECRET_KEY from server.js
+const setSecretKey = (secretKey) => {
+  SECRET_KEY = secretKey;
+  console.log('SECRET_KEY set to:', SECRET_KEY);
+};
 
 // We'll pass the database client as a parameter when using this router
 let client;
@@ -39,9 +46,9 @@ router.post('/sso-login', async (req, res) => {
       // User doesn't exist, create a new one
       // In a real implementation, you might want to validate the user against your directory first
       const insertUserQuery = `
-        INSERT INTO users (name, email, password, role, department, position)
-        VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id, name, email, role, department, position
+        INSERT INTO users (name, email, password, role, department, position, language)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id, name, email, role, department, position, language
       `;
       
       // Extract name from email for initial setup
@@ -52,7 +59,7 @@ router.post('/sso-login', async (req, res) => {
       const defaultPosition = 'Employee';
       
       const insertResult = await client.query(insertUserQuery, [
-        name, userEmail, defaultPassword, defaultRole, defaultDepartment, defaultPosition
+        name, userEmail, defaultPassword, defaultRole, defaultDepartment, defaultPosition, 'en'
       ]);
       
       user = insertResult.rows[0];
@@ -100,11 +107,11 @@ router.post('/register', async (req, res) => {
     
     // Insert new user
     const insertUserQuery = `
-      INSERT INTO users (name, email, password, role)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, name, email, role
+      INSERT INTO users (name, email, password, role, language)
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id, name, email, role, language
     `;
-    const insertResult = await client.query(insertUserQuery, [name, email, hashedPassword, role]);
+    const insertResult = await client.query(insertUserQuery, [name, email, hashedPassword, role, 'en']);
     const user = insertResult.rows[0];
     
     // Generate JWT token
@@ -154,7 +161,7 @@ router.post('/login', async (req, res) => {
 // Get current user
 router.get('/user', authenticateToken, async (req, res) => {
   try {
-    const findUserQuery = 'SELECT id, name, email, role, department, position, phone, joinDate, location, interests, budgetPreference, availability, dietaryRestrictions, mobility, profileVisibility, contactSharing, participationHistory, twoFactorEnabled, socialLogins, createdAt, updatedAt FROM users WHERE id = $1';
+    const findUserQuery = 'SELECT id, name, email, role, department, position, phone, joindate, location, interests, budgetpreference, availability, dietaryrestrictions, mobility, profilevisibility, contactsharing, participationhistory, twofactorenabled, sociallogins, language, "lastactivity", "status", createdat, updatedat FROM users WHERE id = $1';
     const result = await client.query(findUserQuery, [req.user.userId]);
     
     if (result.rows.length === 0) {
@@ -175,7 +182,7 @@ router.put('/user', authenticateToken, async (req, res) => {
       name, email, department, position, phone, joinDate, location,
       interests, budgetPreference, availability, dietaryRestrictions,
       mobility, profileVisibility, contactSharing, participationHistory,
-      twoFactorEnabled, socialLogins
+      twoFactorEnabled, socialLogins, language
     } = req.body;
     
     const updateUserQuery = `
@@ -184,22 +191,37 @@ router.put('/user', authenticateToken, async (req, res) => {
         joindate = $6, location = $7, interests = $8, budgetpreference = $9,
         availability = $10, dietaryrestrictions = $11, mobility = $12,
         profilevisibility = $13, contactsharing = $14, participationhistory = $15,
-        twofactorenabled = $16, sociallogins = $17, updatedat = $18
-      WHERE id = $19
+        twofactorenabled = $16, sociallogins = $17, language = $18, lastactivity = $19, status = $20, updatedat = $21
+      WHERE id = $22
       RETURNING *
     `;
     
-    // Convert boolean values to integers for PostgreSQL compatibility
-    const contactSharingValue = contactSharing !== undefined ? (contactSharing ? 1 : 0) : null;
-    const participationHistoryValue = participationHistory !== undefined ? (participationHistory ? 1 : 0) : null;
-    const twoFactorEnabledValue = twoFactorEnabled !== undefined ? (twoFactorEnabled ? 1 : 0) : null;
+    // Convert boolean values to integers for PostgreSQL compatibility with proper null handling
+    const contactSharingValue = contactSharing !== undefined && contactSharing !== null && contactSharing !== '' ? (contactSharing ? 1 : 0) : null;
+    const participationHistoryValue = participationHistory !== undefined && participationHistory !== null && participationHistory !== '' ? (participationHistory ? 1 : 0) : null;
+    const twoFactorEnabledValue = twoFactorEnabled !== undefined && twoFactorEnabled !== null && twoFactorEnabled !== '' ? (twoFactorEnabled ? 1 : 0) : null;
+    
+    // Convert budgetPreference to integer, handling empty strings and null values
+    let budgetPreferenceValue = null;
+    if (budgetPreference !== undefined && budgetPreference !== null && budgetPreference !== '') {
+      const parsedValue = parseInt(budgetPreference, 10);
+      if (!isNaN(parsedValue)) {
+        budgetPreferenceValue = parsedValue;
+      }
+    }
+    
+    // Handle joinDate, converting empty strings to null for proper database handling
+    let joinDateValue = null;
+    if (joinDate !== undefined && joinDate !== null && joinDate !== '') {
+      joinDateValue = joinDate;
+    }
     
     const values = [
-      name, email, department, position, phone, joinDate, location,
-      JSON.stringify(interests), budgetPreference, JSON.stringify(availability),
+      name, email, department, position, phone, joinDateValue, location,
+      JSON.stringify(interests), budgetPreferenceValue, JSON.stringify(availability),
       JSON.stringify(dietaryRestrictions), JSON.stringify(mobility), profileVisibility,
       contactSharingValue, participationHistoryValue, twoFactorEnabledValue,
-      JSON.stringify(socialLogins), new Date(), req.user.userId
+      JSON.stringify(socialLogins), language || 'en', new Date(), 'active', new Date(), req.user.userId
     ];
     
     const result = await client.query(updateUserQuery, values);
@@ -268,11 +290,36 @@ function authenticateToken(req, res, next) {
     return res.status(401).json({ error: 'Access token required' });
   }
   
-  jwt.verify(token, SECRET_KEY, (err, user) => {
+  console.log('Verifying token with SECRET_KEY:', SECRET_KEY);
+  jwt.verify(token, SECRET_KEY, async (err, user) => {
     if (err) {
+      console.error('Token verification error:', err);
       return res.status(403).json({ error: 'Invalid token' });
     }
+    console.log('Token verified successfully, user:', user);
     req.user = user;
+    
+    // Check if user is active
+    try {
+      const getUserStatusQuery = 'SELECT "status" FROM users WHERE id = $1';
+      const result = await client.query(getUserStatusQuery, [user.userId]);
+      
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+      
+      const userStatus = result.rows[0].status;
+      if (userStatus !== 'active') {
+        return res.status(403).json({ error: 'User account is not active' });
+      }
+      
+      // Update last activity timestamp
+      const updateLastActivityQuery = 'UPDATE users SET "lastactivity" = $1 WHERE id = $2';
+      await client.query(updateLastActivityQuery, [new Date(), user.userId]);
+    } catch (updateErr) {
+      console.error('Error checking user status or updating last activity:', updateErr);
+    }
+    
     next();
   });
 }
@@ -280,5 +327,6 @@ function authenticateToken(req, res, next) {
 module.exports = { 
   router, 
   setDatabaseClient,
+  setSecretKey,
   authenticateToken
 };

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import api from '../api';
+import { XIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { notificationsAPI } from '../api';
 
 const NotificationPreferencesModal = ({ onClose, currentUser }) => {
   const [preferences, setPreferences] = useState({});
@@ -89,7 +91,11 @@ const NotificationPreferencesModal = ({ onClose, currentUser }) => {
       onClose();
     } catch (err) {
       console.error('Error saving preferences:', err);
-      alert('Erreur lors de l\'enregistrement des préférences');
+      if (typeof onSaveError === 'function') {
+        onSaveError('Erreur', 'Erreur lors de l\'enregistrement des préférences');
+      } else {
+        console.error('Erreur lors de l\'enregistrement des préférences');
+      }
     } finally {
       setSaving(false);
     }

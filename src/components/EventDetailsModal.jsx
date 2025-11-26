@@ -1,16 +1,22 @@
-import React from 'react';
-import { XIcon, CalendarIcon, MapPinIcon, UsersIcon, DollarSignIcon, CheckCircleIcon, StarIcon, ShareIcon, HeartIcon, TrendingUpIcon } from './Icons';
-import api from '../api';
+import React, { useState } from 'react';
+import { 
+  XIcon, CalendarIcon, MapPinIcon, UsersIcon, DollarSignIcon, 
+  ShareIcon, HeartIcon, CalendarPlusIcon, CheckCircleIcon, 
+  StarIcon, UserIcon, BriefcaseIcon, ClockIcon
+} from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { eventsAPI, notificationsAPI } from '../api';
+import NotificationComposerModal from './NotificationComposerModal';
 
-const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, onModify, onCancel, onDelete, onManageParticipants }) => {
+const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, onModify, onCancel, onDelete, onManageParticipants, showError }) => {
+  const { t } = useTranslation();
+  const [isRegistered, setIsRegistered] = useState(event.isRegistered || false);
+  const [showNotificationComposer, setShowNotificationComposer] = useState(false);
+  
   if (!event) return null;
   
   // Check if user is admin
   const isAdmin = userRole === 'admin';
-  
-  // Check if user is registered (this would come from the event data in a real implementation)
-  // For now, we'll simulate this with a simple check
-  const isRegistered = event.isRegistered || false;
 
   // Function to add event to calendar
   const addToCalendar = () => {
@@ -57,10 +63,18 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
       link.click();
       document.body.removeChild(link);
       
-      alert('Événement ajouté à votre calendrier !');
+      if (typeof showError === 'function') {
+        showError(t('events.success'), t('events.calendarAdded'));
+      } else {
+        console.log(t('events.calendarAdded'));
+      }
     } catch (error) {
       console.error('Calendar export error:', error);
-      alert('Erreur lors de l\'ajout à votre calendrier. Le lien a été copié dans le presse-papiers.');
+      if (typeof showError === 'function') {
+        showError(t('events.error'), t('events.calendarError') + error.message);
+      } else {
+        console.log(t('events.calendarError') + error.message);
+      }
       // Fallback to copying the event details to clipboard
       // Handle different date formats
       let eventDate = event.date;
@@ -69,15 +83,15 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
       }
       const dateObj = new Date(eventDate);
       const formattedDate = isNaN(dateObj.getTime()) 
-        ? 'Date invalide' 
-        : dateObj.toLocaleDateString('fr-FR');
+        ? t('events.invalidDate') 
+        : dateObj.toLocaleDateString(t('events.locale'));
       
       navigator.clipboard.writeText(
-        `Événement: ${event.title}\n` +
-        `Date: ${formattedDate}\n` +
-        `Heure: ${event.time}\n` +
-        `Lieu: ${event.location}\n` +
-        `Description: ${event.description}`
+        `${t('events.event')}: ${event.title}\n` +
+        `${t('events.date')}: ${formattedDate}\n` +
+        `${t('events.time')}: ${event.time}\n` +
+        `${t('events.location')}: ${event.location}\n` +
+        `${t('events.description')}: ${event.description}`
       );
     }
   };
@@ -87,7 +101,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
     try {
       const shareData = {
         title: event.title,
-        text: `Je vous invite à participer à l'événement "${event.title}"`,
+        text: t('events.shareText', { title: event.title }),
         url: window.location.href
       };
       
@@ -96,13 +110,21 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
       } else {
         // Fallback for browsers that don't support Web Share API
         await navigator.clipboard.writeText(window.location.href);
-        alert('Lien de l\'événement copié dans le presse-papiers !');
+        if (typeof showError === 'function') {
+          showError(t('events.success'), t('events.linkCopied'));
+        } else {
+          console.log(t('events.linkCopied'));
+        }
       }
     } catch (error) {
       console.error('Share error:', error);
       // Fallback to copying the URL to clipboard
       navigator.clipboard.writeText(window.location.href);
-      alert('Lien de l\'événement copié dans le presse-papiers !');
+      if (typeof showError === 'function') {
+        showError(t('events.success'), t('events.linkCopied'));
+      } else {
+        console.log(t('events.linkCopied'));
+      }
     }
   };
   
@@ -110,14 +132,14 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
   const addToFavorites = async () => {
     if (currentUser) {
       try {
-        await api.eventsAPI.addToFavorites(event.id, currentUser.id);
+        await eventsAPI.addToFavorites(event.id, currentUser.id);
         
         // Create a notification
         try {
-          await api.notificationsAPI.createNotification({
+          await notificationsAPI.createNotification({
             userId: currentUser.id,
-            title: 'Ajouté aux favoris',
-            message: `L'événement \"${event.title}\" a été ajouté à vos favoris.`,
+            title: t('events.addedToFavorites'),
+            message: t('events.addedToFavoritesMessage', { title: event.title }),
             type: 'success',
             timestamp: new Date().toISOString()
           });
@@ -125,23 +147,31 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
           console.error('Error creating notification:', notificationError);
         }
         
-        alert('Événement ajouté aux favoris !');
+        if (typeof showError === 'function') {
+          showError(t('events.success'), t('events.addedToFavoritesSuccess'));
+        } else {
+          showError(t('events.success'), t('events.addedToFavoritesSuccess'));
+        }
       } catch (error) {
         console.error('Error adding to favorites:', error);
-        alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
+        if (typeof showError === 'function') {
+          showError(t('events.error'), t('events.errorAddingToFavorites') + error.message);
+        } else {
+          showError(t('events.error'), t('events.errorAddingToFavorites') + error.message);
+        }
       }
     } else {
-      alert('Vous devez être connecté pour ajouter aux favoris.');
+      if (typeof showError === 'function') {
+        showError(t('events.error'), t('events.loginToAddToFavorites'));
+      } else {
+        showError(t('events.error'), t('events.loginToAddToFavorites'));
+      }
     }
   };
   
   // Function to send notification
   const sendNotification = () => {
-    alert('Dans une application réelle, cela enverrait une notification à tous les participants.');
-    // In a real implementation, this would:
-    // 1. Open a notification composer modal
-    // 2. Allow the admin to write a message
-    // 3. Call an API to send the notification to all participants
+    setShowNotificationComposer(true);
   };
   
   return (
@@ -162,7 +192,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
             <div className="mb-6">
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-sm text-gray-500">
-                  Posté par {event.createdby} le {(() => {
+                  {t('events.postedBy')} {event.createdby} {t('events.on')} {(() => {
                     // Handle different date formats
                     let createdDate = event.createdat;
                     if (typeof createdDate === 'string' && createdDate.includes('T')) {
@@ -170,8 +200,8 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                     }
                     const dateObj = new Date(createdDate);
                     return isNaN(dateObj.getTime()) 
-                      ? 'Date invalide' 
-                      : dateObj.toLocaleDateString('fr-FR');
+                      ? t('events.invalidDate') 
+                      : dateObj.toLocaleDateString(t('events.locale'));
                   })()}
                 </span>
               </div>
@@ -191,7 +221,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                 <CalendarIcon className="w-5 h-5 text-blue-500" />
                 <div>
-                  <p className="text-sm text-gray-500">Date et heure</p>
+                  <p className="text-sm text-gray-500">{t('events.dateAndTime')}</p>
                   <p className="font-medium">
                     {(() => {
                       // Handle different date formats
@@ -201,9 +231,9 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                       }
                       const dateObj = new Date(eventDate);
                       return isNaN(dateObj.getTime()) 
-                        ? 'Date invalide' 
-                        : dateObj.toLocaleDateString('fr-FR');
-                    })()} à {event.time}
+                        ? t('events.invalidDate') 
+                        : dateObj.toLocaleDateString(t('events.locale'));
+                    })()} {t('events.at')} {event.time}
                   </p>
                 </div>
               </div>
@@ -211,7 +241,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                 <MapPinIcon className="w-5 h-5 text-red-500" />
                 <div>
-                  <p className="text-sm text-gray-500">Lieu</p>
+                  <p className="text-sm text-gray-500">{t('events.location')}</p>
                   <p className="font-medium">{event.location}</p>
                 </div>
               </div>
@@ -219,7 +249,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                 <UsersIcon className="w-5 h-5 text-green-500" />
                 <div>
-                  <p className="text-sm text-gray-500">Participants</p>
+                  <p className="text-sm text-gray-500">{t('events.participants')}</p>
                   <p className="font-medium">{event.participants}/{event.maxparticipants}</p>
                 </div>
               </div>
@@ -227,43 +257,43 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
               <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                 <DollarSignIcon className="w-5 h-5 text-yellow-500" />
                 <div>
-                  <p className="text-sm text-gray-500">Budget</p>
+                  <p className="text-sm text-gray-500">{t('events.budget')}</p>
                   <p className="font-medium">{event.budget}€</p>
                 </div>
               </div>
             </div>
             
             <div className="mb-6">
-              <h3 className="text-lg font-semibold mb-3">Détails de l'événement</h3>
+              <h3 className="text-lg font-semibold mb-3">{t('events.eventDetails')}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <p className="text-sm text-gray-500">Catégorie</p>
+                  <p className="text-sm text-gray-500">{t('events.category')}</p>
                   <p className="font-medium">{event.category}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Organisé par</p>
+                  <p className="text-sm text-gray-500">{t('events.organizedBy')}</p>
                   <p className="font-medium">{event.organizer}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Code vestimentaire</p>
-                  <p className="font-medium">{event.dresscode || 'Non spécifié'}</p>
+                  <p className="text-sm text-gray-500">{t('events.dressCode')}</p>
+                  <p className="font-medium">{event.dresscode || t('events.notSpecified')}</p>
                 </div>
                 <div>
-                  <p className="text-sm text-gray-500">Difficulté</p>
+                  <p className="text-sm text-gray-500">{t('events.difficulty')}</p>
                   <p className="font-medium">
-                    {event.difficulty === 1 && 'Facile'}
-                    {event.difficulty === 2 && 'Modéré'}
-                    {event.difficulty === 3 && 'Difficile'}
-                    {event.difficulty === 4 && 'Très difficile'}
-                    {event.difficulty === 5 && 'Extrême'}
-                    {!event.difficulty && 'Non spécifié'}
+                    {event.difficulty === 1 && t('events.easy')}
+                    {event.difficulty === 2 && t('events.moderate')}
+                    {event.difficulty === 3 && t('events.difficult')}
+                    {event.difficulty === 4 && t('events.veryDifficult')}
+                    {event.difficulty === 5 && t('events.extreme')}
+                    {!event.difficulty && t('events.notSpecified')}
                   </p>
                 </div>
               </div>
             </div>
             
             <div className="mb-6">
-              <h3 className="text-lg font-semibold mb-3">Logistique</h3>
+              <h3 className="text-lg font-semibold mb-3">{t('events.logistics')}</h3>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   {event.transportprovided ? (
@@ -271,7 +301,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                   ) : (
                     <XIcon className="w-5 h-5 text-red-500" />
                   )}
-                  <span>Transport fourni</span>
+                  <span>{t('events.transportProvided')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {event.accommodationprovided ? (
@@ -279,7 +309,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                   ) : (
                     <XIcon className="w-5 h-5 text-red-500" />
                   )}
-                  <span>Hébergement fourni</span>
+                  <span>{t('events.accommodationProvided')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {event.insuranceprovided ? (
@@ -287,7 +317,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                   ) : (
                     <XIcon className="w-5 h-5 text-red-500" />
                   )}
-                  <span>Assurance incluse</span>
+                  <span>{t('events.insuranceProvided')}</span>
                 </div>
               </div>
             </div>
@@ -300,44 +330,44 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                   className={`w-full py-3 ${isRegistered ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg font-medium mb-3`}
                   onClick={() => onRegister && onRegister(event)}
                 >
-                  {isRegistered ? 'Se désinscrire de l\'événement' : 'Participer à l\'événement'}
+                  {isRegistered ? t('events.unregister') : t('events.register')}
                 </button>
                 <button 
                   className="w-full py-3 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-100"
                   onClick={addToCalendar}
                 >
                   <CalendarIcon className="w-5 h-5" />
-                  Ajouter à mon calendrier
+                  {t('events.addToCalendar')}
                 </button>
               </div>
               
               <div className="mb-6">
-                <h3 className="text-lg font-semibold mb-3">Partager</h3>
+                <h3 className="text-lg font-semibold mb-3">{t('events.share')}</h3>
                 <div className="flex gap-3">
                   <button 
                     className="flex-1 py-2 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50"
                     onClick={shareEvent}
                   >
                     <ShareIcon className="w-4 h-4" />
-                    <span className="text-sm">Partager</span>
+                    <span className="text-sm">{t('events.share')}</span>
                   </button>
                   <button 
                     className="flex-1 py-2 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-50"
                     onClick={addToFavorites}
                   >
                     <HeartIcon className="w-4 h-4" />
-                    <span className="text-sm">Favori</span>
+                    <span className="text-sm">{t('events.favorite')}</span>
                   </button>
                 </div>
               </div>
               
               <div>
-                <h3 className="text-lg font-semibold mb-3">Statistiques</h3>
+                <h3 className="text-lg font-semibold mb-3">{t('events.statistics')}</h3>
                 <div className="space-y-4">
                   <div>
                     <div className="flex justify-between mb-1">
-                      <span className="text-sm text-gray-600">Intérêt</span>
-                      <span className="text-sm font-medium">{event.votes} votes</span>
+                      <span className="text-sm text-gray-600">{t('events.interest')}</span>
+                      <span className="text-sm font-medium">{event.votes} {t('events.votes')}</span>
                     </div>
                     <div className="flex gap-1">
                       {[1, 2, 3, 4, 5].map((star) => (
@@ -348,7 +378,7 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                   
                   <div>
                     <div className="flex justify-between mb-1">
-                      <span className="text-sm text-gray-600">Participation</span>
+                      <span className="text-sm text-gray-600">{t('events.participation')}</span>
                       <span className="text-sm font-medium">{Math.round((event.participants / event.maxparticipants) * 100)}%</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
@@ -364,37 +394,37 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
               {/* Admin actions - only show for admin users */}
               {isAdmin && (
                 <div className="mt-6 pt-6 border-t">
-                  <h3 className="text-lg font-semibold mb-3">Actions administrateur</h3>
+                  <h3 className="text-lg font-semibold mb-3">{t('events.adminActions')}</h3>
                   <div className="space-y-2">
                     <button 
                       className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3"
                       onClick={() => onModify && onModify(event)}
                     >
-                      Modifier l'événement
+                      {t('events.modifyEvent')}
                     </button>
                     <button 
                       className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3"
                       onClick={() => onManageParticipants && onManageParticipants(event)}
                     >
-                      Gérer les inscriptions
+                      {t('events.manageRegistrations')}
                     </button>
                     <button 
                       className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3"
                       onClick={sendNotification}
                     >
-                      Envoyer une notification
+                      {t('events.sendNotification')}
                     </button>
                     <button 
                       className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3 text-red-600"
                       onClick={() => onCancel && onCancel(event)}
                     >
-                      Annuler l'événement
+                      {t('events.cancelEvent')}
                     </button>
                     <button 
                       className="w-full py-2 text-left text-sm hover:bg-gray-100 rounded px-3 text-red-600"
                       onClick={() => onDelete && onDelete(event)}
                     >
-                      Supprimer l'événement
+                      {t('events.deleteEvent')}
                     </button>
                   </div>
                 </div>
@@ -402,6 +432,15 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
             </div>
           </div>
         </div>
+        
+        {showNotificationComposer && (
+          <NotificationComposerModal
+            onClose={() => setShowNotificationComposer(false)}
+            event={event}
+            currentUser={currentUser}
+            showError={showError}
+          />
+        )}
       </div>
     </div>
   );

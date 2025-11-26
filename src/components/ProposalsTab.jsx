@@ -1,6 +1,7 @@
-import React from 'react';
-import { SearchIcon, PlusIcon, CalendarIcon, UsersIcon, DollarSignIcon, TrendingUpIcon, BriefcaseIcon, HeartIcon } from './Icons';
-import api from '../api';
+import React, { useState } from 'react';
+import { SearchIcon, PlusIcon, ThumbsUpIcon, UsersIcon, DollarSignIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { proposalsAPI } from '../api';
 
 const ProposalsTab = ({ 
   proposals, 
@@ -15,8 +16,12 @@ const ProposalsTab = ({
   setStartDateFilter,
   endDateFilter,
   setEndDateFilter,
-  currentUser
+  currentUser,
+  onVoteSuccess,
+  onVoteError
 }) => {
+  const { t } = useTranslation();
+  
   // Filter proposals based on search query, category, and date range
   const filterProposals = (proposals) => {
     return proposals.filter(proposal => {
@@ -46,8 +51,8 @@ const ProposalsTab = ({
     <div>
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Propositions d'événements</h2>
-          <p className="text-gray-600">Découvrez et votez pour les propositions d'événements</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t('proposals.title')}</h2>
+          <p className="text-gray-600">{t('proposals.description')}</p>
         </div>
         
         <div className="flex flex-wrap gap-3">
@@ -60,7 +65,7 @@ const ProposalsTab = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Rechercher des propositions..."
+              placeholder={t('proposals.search')}
               autoComplete="off"
             />
           </div>
@@ -71,13 +76,13 @@ const ProposalsTab = ({
             onChange={(e) => setSelectedCategory(e.target.value)}
             className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
           >
-            <option value="all">Toutes les catégories</option>
-            <option value="sport">Sport</option>
-            <option value="culture">Culture</option>
-            <option value="technology">Technologie</option>
-            <option value="social">Social</option>
-            <option value="outdoor">Plein air</option>
-            <option value="workshop">Atelier</option>
+            <option value="all">{t('events.allCategories')}</option>
+            <option value="sport">{t('events.categories.sport')}</option>
+            <option value="culture">{t('events.categories.culture')}</option>
+            <option value="technology">{t('events.categories.technology')}</option>
+            <option value="social">{t('events.categories.social')}</option>
+            <option value="outdoor">{t('events.categories.outdoor')}</option>
+            <option value="workshop">{t('events.categories.workshop')}</option>
           </select>
           
           {/* Date Range Filter */}
@@ -88,7 +93,7 @@ const ProposalsTab = ({
               onChange={(e) => setStartDateFilter(e.target.value)}
               className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm min-w-[120px]"
             />
-            <span className="text-gray-500 hidden sm:inline">à</span>
+            <span className="text-gray-500 hidden sm:inline">{t('events.to')}</span>
             <input
               type="date"
               value={endDateFilter}
@@ -102,8 +107,8 @@ const ProposalsTab = ({
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
           >
             <PlusIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">Nouvelle proposition</span>
-            <span className="sm:hidden">Nouvelle</span>
+            <span className="hidden sm:inline">{t('proposals.new')}</span>
+            <span className="sm:hidden">{t('proposals.newShort')}</span>
           </button>
         </div>
       </div>
@@ -121,70 +126,30 @@ const ProposalsTab = ({
                     <div className="flex items-center gap-2 mb-2">
                       <h3 className="text-xl font-bold text-gray-900">{proposal.title}</h3>
                       <span className="bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full font-medium">
-                        Proposition
+                        {t('proposals.proposal')}
                       </span>
                     </div>
                     <p className="text-sm text-gray-600">
-                      Proposé par {proposal.submittedby}
+                      {t('proposals.submittedBy', { name: proposal.submittedby })}
                     </p>
                   </div>
                 </div>
-                <button 
-                  className="p-3 text-gray-400 hover:text-red-500 transition-colors" 
-                  aria-label="Ajouter aux favoris"
-                  onClick={async () => {
-                    if (currentUser) {
-                      try {
-                        await api.eventsAPI.addToFavorites(proposal.id, currentUser.id);
-                        
-                        // Create a notification
-                        try {
-                          await api.notificationsAPI.createNotification({
-                            userId: currentUser.id,
-                            title: 'Ajouté aux favoris',
-                            message: `La proposition \"${proposal.title}\" a été ajoutée à vos favoris.`,
-                            type: 'success',
-                            timestamp: new Date().toISOString()
-                          });
-                        } catch (notificationError) {
-                          console.error('Error creating notification:', notificationError);
-                        }
-                        
-                        alert('Proposition ajoutée aux favoris!');
-                      } catch (error) {
-                        console.error('Error adding to favorites:', error);
-                        alert('Erreur lors de l\'ajout aux favoris: ' + error.message);
-                      }
-                    } else {
-                      alert('Vous devez être connecté pour ajouter aux favoris.');
-                    }
-                  }}
-                >
-                  <HeartIcon />
-                </button>
               </div>
 
               <div className="space-y-3 mb-4">
                 <div className="flex items-center gap-2 text-gray-700">
-                  <CalendarIcon className="w-4 h-4 text-blue-500" />
-                  <span className="text-sm">
-                    {proposal.proposeddates}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-700">
                   <UsersIcon className="w-4 h-4 text-green-500" />
                   <span className="text-sm">
-                    {proposal.targetparticipants} participants visés
+                    {proposal.targetparticipants} {t('proposals.targetParticipants')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-gray-700">
                   <DollarSignIcon className="w-4 h-4 text-yellow-500" />
                   <span className="text-sm">
-                    Budget estimé: {proposal.estimatedbudget}€
+                    {t('proposals.estimatedBudget')}: {proposal.estimatedbudget}€
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-gray-700">
-                  <BriefcaseIcon className="w-4 h-4 text-purple-500" />
                   <span className="text-sm">{proposal.category || ''}</span>
                 </div>
               </div>
@@ -195,52 +160,61 @@ const ProposalsTab = ({
 
               <div className="flex items-center justify-between pt-4 border-t">
                 <div className="flex items-center gap-2">
-                  <TrendingUpIcon className="w-4 h-4 text-purple-500" />
+                  <ThumbsUpIcon className="w-4 h-4 text-purple-500" />
                   <span className="text-sm font-medium text-gray-700">
-                    {proposal.votecount} votes
+                    {proposal.votecount} {t('proposals.votes')}
                   </span>
                   <button 
-                    className="ml-2 px-3 py-1 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
+                    className="ml-2 px-3 py-2 bg-purple-50 text-purple-600 rounded-lg text-sm font-medium hover:bg-purple-100 transition-colors"
                     onClick={async () => {
                       if (currentUser) {
                         try {
-                          await api.eventsAPI.voteForEvent(proposal.id, currentUser.id);
+                          await proposalsAPI.voteForProposal(proposal.id, currentUser.id);
                           
-                          // Create a notification
-                          try {
-                            await api.notificationsAPI.createNotification({
-                              userId: currentUser.id,
-                              title: 'Vote enregistré',
-                              message: `Votre vote pour la proposition \"${proposal.title}\" a été enregistré avec succès.`,
-                              type: 'success',
-                              timestamp: new Date().toISOString()
-                            });
-                          } catch (notificationError) {
-                            console.error('Error creating notification:', notificationError);
+                          if (typeof onVoteSuccess === 'function') {
+                            onVoteSuccess(t('common.success'), t('events.voteRecordedSuccess'));
+                          } else {
+                            console.log(t('events.voteRecordedSuccess'));
                           }
-                          
-                          alert('Vote enregistré avec succès!');
                         } catch (error) {
                           console.error('Error voting for proposal:', error);
-                          alert('Erreur lors du vote: ' + error.message);
+                          if (typeof onVoteError === 'function') {
+                            // Check if this is the "already voted" error
+                            if (error.message && error.message.includes('ALREADY_VOTED')) {
+                              onVoteError(t('common.error'), t('events.alreadyVoted'));
+                            } else {
+                              onVoteError(t('common.error'), t('events.errorVoting') + error.message);
+                            }
+                          } else {
+                            // Check if this is the "already voted" error
+                            if (error.message && error.message.includes('ALREADY_VOTED')) {
+                              console.error(t('events.alreadyVoted'));
+                            } else {
+                              console.error(t('events.errorVoting') + error.message);
+                            }
+                          }
                         }
                       } else {
-                        alert('Vous devez être connecté pour voter.');
+                        if (typeof onVoteError === 'function') {
+                          onVoteError(t('common.error'), t('events.loginToVote'));
+                        } else {
+                          console.log(t('events.loginToVote'));
+                        }
                       }
                     }}
                   >
-                    👍 Voter
+                    👍 {t('proposals.vote')}
                   </button>
                 </div>
                 
                 <button 
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+                  className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
                   onClick={() => {
                     setSelectedEvent(proposal);
                     setShowEventDetails(true);
                   }}
                 >
-                  Voir la proposition
+                  {t('events.details')}
                 </button>
               </div>
             </div>

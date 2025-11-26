@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { XIcon, DollarSignIcon, CalendarIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
 
 const CreateProposalModal = ({ onClose, onSubmit }) => {
+  const { t } = useTranslation();
   const [proposalData, setProposalData] = useState({
     title: '',
     description: '',
@@ -31,11 +33,11 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-screen overflow-y-auto">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Proposer un événement</h2>
+            <h2 className="text-2xl font-bold text-gray-900">{t('createProposal.title')}</h2>
             <button 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
-              aria-label="Fermer"
+              aria-label={t('common.close')}
             >
               <XIcon />
             </button>
@@ -45,7 +47,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div className="md:col-span-2">
                 <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-2">
-                  Titre de la proposition
+                  {t('createProposal.titleField')}
                 </label>
                 <input
                   type="text"
@@ -54,14 +56,14 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                   value={proposalData.title}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="Nom de l'événement proposé"
+                  placeholder={t('createProposal.titlePlaceholder')}
                   required
                 />
               </div>
               
               <div className="md:col-span-2">
                 <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
-                  Description
+                  {t('createProposal.description')}
                 </label>
                 <textarea
                   id="description"
@@ -70,14 +72,14 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                   onChange={handleChange}
                   rows="3"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="Description détaillée de l'événement proposé"
+                  placeholder={t('createProposal.descriptionPlaceholder')}
                   required
                 ></textarea>
               </div>
               
               <div className="md:col-span-2">
                 <label htmlFor="justification" className="block text-sm font-medium text-gray-700 mb-2">
-                  Justification
+                  {t('createProposal.justification')}
                 </label>
                 <textarea
                   id="justification"
@@ -86,14 +88,14 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                   onChange={handleChange}
                   rows="3"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="Pourquoi cet événement serait bénéfique pour la communauté"
+                  placeholder={t('createProposal.justificationPlaceholder')}
                   required
                 ></textarea>
               </div>
               
               <div>
                 <label htmlFor="estimatedBudget" className="block text-sm font-medium text-gray-700 mb-2">
-                  Budget estimé (€)
+                  {t('createProposal.estimatedBudget')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -114,7 +116,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="targetParticipants" className="block text-sm font-medium text-gray-700 mb-2">
-                  Nombre de participants visés
+                  {t('createProposal.targetParticipants')}
                 </label>
                 <input
                   type="number"
@@ -129,7 +131,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="proposedDates" className="block text-sm font-medium text-gray-700 mb-2">
-                  Dates proposées
+                  {t('createProposal.proposedDates')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -142,14 +144,14 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                     value={proposalData.proposedDates}
                     onChange={handleChange}
                     className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                    placeholder="Ex: Week-end du 15-16 mars 2026"
+                    placeholder={t('createProposal.proposedDatesPlaceholder')}
                   />
                 </div>
               </div>
               
               <div>
                 <label htmlFor="suggestedVendors" className="block text-sm font-medium text-gray-700 mb-2">
-                  Fournisseurs suggérés
+                  {t('createProposal.suggestedVendors')}
                 </label>
                 <input
                   type="text"
@@ -158,13 +160,13 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                   value={proposalData.suggestedVendors}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="Noms des fournisseurs ou prestataires"
+                  placeholder={t('createProposal.suggestedVendorsPlaceholder')}
                 />
               </div>
               
               <div className="md:col-span-2">
                 <label htmlFor="attachments" className="block text-sm font-medium text-gray-700 mb-2">
-                  Pièces jointes
+                  {t('createProposal.attachments')}
                 </label>
                 <input
                   type="text"
@@ -173,7 +175,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                   value={proposalData.attachments}
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="Liens vers des documents, images, etc."
+                  placeholder={t('createProposal.attachmentsPlaceholder')}
                 />
               </div>
             </div>
@@ -186,7 +188,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                 className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
               />
               <label htmlFor="anonymous" className="ml-2 block text-sm text-gray-700">
-                Soumettre de manière anonyme
+                {t('createProposal.anonymous')}
               </label>
             </div>
             
@@ -198,7 +200,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                 className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
               />
               <label htmlFor="private" className="ml-2 block text-sm text-gray-700">
-                Proposition privée (visible uniquement par les administrateurs)
+                {t('createProposal.private')}
               </label>
             </div>
             
@@ -208,13 +210,13 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
                 onClick={onClose}
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors font-medium"
               >
-                Annuler
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-colors font-medium"
               >
-                Soumettre la proposition
+                {t('createProposal.submit')}
               </button>
             </div>
           </form>

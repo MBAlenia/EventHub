@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { UploadIcon, DownloadIcon, ShieldIcon, UserPlusIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
+import { adminAPI } from '../api';
 
 const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
+  const { t } = useTranslation();
   const [backupStatus, setBackupStatus] = useState('');
   const [restoreStatus, setRestoreStatus] = useState('');
   const [settings, setSettings] = useState({
@@ -12,26 +15,20 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
   });
   const [saveStatus, setSaveStatus] = useState('');
   const [importFile, setImportFile] = useState(null);
+  const [systemStats, setSystemStats] = useState(null);
+  const [loadingStats, setLoadingStats] = useState(true);
 
   // Fetch system settings from backend
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const response = await fetch('/api/settings/system', {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token')}`
-          }
+        const data = await adminAPI.getSystemSettings();
+        setSettings({
+          appName: data.app_name || 'EventHub',
+          contactEmail: data.contact_email || 'admin@eventhub.com',
+          timezone: data.timezone || 'Europe/Paris',
+          proposalsTabEnabled: data.proposals_tab_enabled !== undefined ? data.proposals_tab_enabled : true
         });
-        
-        if (response.ok) {
-          const data = await response.json();
-          setSettings({
-            appName: data.app_name || 'EventHub',
-            contactEmail: data.contact_email || 'admin@eventhub.com',
-            timezone: data.timezone || 'Europe/Paris',
-            proposalsTabEnabled: data.proposals_tab_enabled !== undefined ? data.proposals_tab_enabled : true
-          });
-        }
       } catch (error) {
         console.error('Error fetching settings:', error);
       }
@@ -40,49 +37,83 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
     fetchSettings();
   }, []);
 
-  const handleBackup = async () => {
-    setBackupStatus('Création de la sauvegarde en cours...');
-    try {
-      const response = await fetch('/api/settings/export', {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        }
-      });
-      
-      if (response.ok) {
-        // Create a blob from the response
-        const blob = await response.blob();
-        // Create a download link
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'eventhub-export.json';
-        document.body.appendChild(a);
-        a.click();
-        // Clean up
-        window.URL.revokeObjectURL(url);
-        document.body.removeChild(a);
-        setBackupStatus('Sauvegarde créée avec succès!');
-      } else {
-        setBackupStatus('Erreur lors de la création de la sauvegarde.');
+  // Fetch system statistics
+  useEffect(() => {
+    const fetchSystemStats = async () => {
+      try {
+        const stats = await adminAPI.getSystemStats();
+        setSystemStats(stats);
+      } catch (error) {
+        console.error('Error fetching system stats:', error);
+        // Set fallback stats data
+        setSystemStats({
+          users: {
+            total_users: 0,
+            admin_count: 0,
+            organizer_count: 0,
+            member_count: 0,
+            new_users_30_days: 0
+          },
+          events: {
+            total_events: 0,
+            confirmed_events: 0,
+            completed_events: 0,
+            cancelled_events: 0,
+            upcoming_events: 0,
+            total_participants: 0
+          },
+          proposals: {
+            total_proposals: 0,
+            approved_proposals: 0,
+            rejected_proposals: 0,
+            voting_proposals: 0
+          },
+          system: {
+            total_notifications: 0,
+            unread_notifications: 0
+          }
+        });
+      } finally {
+        setLoadingStats(false);
       }
+    };
+
+    fetchSystemStats();
+  }, []);
+
+  const handleBackup = async () => {
+    setBackupStatus(t('admin.creatingBackup'));
+    try {
+      const blob = await adminAPI.exportData();
+      
+      // Create a download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'eventhub-export.json';
+      document.body.appendChild(a);
+      a.click();
+      // Clean up
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      setBackupStatus(t('admin.backupSuccess'));
     } catch (error) {
       console.error('Error creating backup:', error);
-      setBackupStatus('Erreur lors de la création de la sauvegarde.');
+      setBackupStatus(t('admin.backupError'));
     }
   };
 
   const handleRestore = async () => {
-    setRestoreStatus('Restauration en cours...');
+    setRestoreStatus(t('admin.restoring'));
     try {
       // In a real implementation, this would trigger a restore from the last backup
       // For now, we'll just simulate the process
       setTimeout(() => {
-        setRestoreStatus('Restauration terminée avec succès!');
+        setRestoreStatus(t('admin.restoreSuccess'));
       }, 2000);
     } catch (error) {
       console.error('Error restoring data:', error);
-      setRestoreStatus('Erreur lors de la restauration.');
+      setRestoreStatus(t('admin.restoreError'));
     }
   };
 
@@ -92,11 +123,11 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
 
   const handleImport = async () => {
     if (!importFile) {
-      setRestoreStatus('Veuillez sélectionner un fichier à importer.');
+      setRestoreStatus(t('admin.selectFile'));
       return;
     }
     
-    setRestoreStatus('Importation en cours...');
+    setRestoreStatus(t('admin.importing'));
     try {
       const formData = new FormData();
       formData.append('file', importFile);
@@ -106,27 +137,16 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
       const data = JSON.parse(fileContent);
       
       // Send the data to the import endpoint
-      const response = await fetch('/api/settings/import', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({ data })
-      });
+      await adminAPI.importData(data);
       
-      if (response.ok) {
-        setRestoreStatus('Importation terminée avec succès!');
-        // Clear the file input
-        setImportFile(null);
-        // Reset the file input element
-        document.getElementById('import-file-input').value = '';
-      } else {
-        setRestoreStatus('Erreur lors de l\'importation.');
-      }
+      setRestoreStatus(t('admin.importSuccess'));
+      // Clear the file input
+      setImportFile(null);
+      // Reset the file input element
+      document.getElementById('import-file-input').value = '';
     } catch (error) {
       console.error('Error importing data:', error);
-      setRestoreStatus('Erreur lors de l\'importation.');
+      setRestoreStatus(t('admin.importError'));
     }
   };
 
@@ -138,42 +158,31 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
   };
 
   const handleSaveSettings = async () => {
-    setSaveStatus('Enregistrement en cours...');
+    setSaveStatus(t('admin.saving'));
     try {
-      const response = await fetch('/api/settings/system', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token')}`
-        },
-        body: JSON.stringify({
-          appName: settings.appName,
-          contactEmail: settings.contactEmail,
-          timezone: settings.timezone,
-          proposalsTabEnabled: settings.proposalsTabEnabled
-        })
+      await adminAPI.updateSystemSettings({
+        appName: settings.appName,
+        contactEmail: settings.contactEmail,
+        timezone: settings.timezone,
+        proposalsTabEnabled: settings.proposalsTabEnabled
       });
 
-      if (response.ok) {
-        setSaveStatus('Paramètres enregistrés avec succès!');
-        // Update the parent component state as well
-        setIsProposalsTabEnabled(settings.proposalsTabEnabled);
-        // Clear status message after 3 seconds
-        setTimeout(() => setSaveStatus(''), 3000);
-      } else {
-        setSaveStatus('Erreur lors de l\'enregistrement des paramètres.');
-      }
+      setSaveStatus(t('admin.saveSuccess'));
+      // Update the parent component state as well
+      setIsProposalsTabEnabled(settings.proposalsTabEnabled);
+      // Clear status message after 3 seconds
+      setTimeout(() => setSaveStatus(''), 3000);
     } catch (error) {
       console.error('Error saving settings:', error);
-      setSaveStatus('Erreur lors de l\'enregistrement des paramètres.');
+      setSaveStatus(t('admin.saveError'));
     }
   };
 
   return (
     <div>
       <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Administration</h2>
-        <p className="text-gray-600">Gérez les paramètres système et la sécurité</p>
+        <h2 className="text-2xl font-bold text-gray-900">{t('admin.title')}</h2>
+        <p className="text-gray-600">{t('admin.description')}</p>
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -181,12 +190,12 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
         <div className="bg-white rounded-xl shadow-sm p-6">
           <div className="flex items-center gap-3 mb-4">
             <ShieldIcon className="w-6 h-6 text-blue-600" />
-            <h3 className="text-lg font-bold text-gray-900">Paramètres système</h3>
+            <h3 className="text-lg font-bold text-gray-900">{t('admin.systemSettings')}</h3>
           </div>
           
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nom de l'application</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.appName')}</label>
               <input
                 type="text"
                 value={settings.appName}
@@ -196,7 +205,7 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email de contact</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.contactEmail')}</label>
               <input
                 type="email"
                 value={settings.contactEmail}
@@ -206,20 +215,21 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Fuseau horaire</label>
-              <select 
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.timezone')}</label>
+              <select
                 value={settings.timezone}
                 onChange={(e) => handleSettingsChange('timezone', e.target.value)}
                 className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <option value="Europe/Paris">Europe/Paris</option>
-                <option value="UTC">UTC</option>
-                <option value="America/New_York">America/New_York</option>
+                <option value="Europe/Paris">{t('admin.timezones.paris')}</option>
+                <option value="America/New_York">{t('admin.timezones.newYork')}</option>
+                <option value="Asia/Tokyo">{t('admin.timezones.tokyo')}</option>
+                <option value="UTC">{t('admin.timezones.utc')}</option>
               </select>
             </div>
             
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Onglet Propositions</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('admin.proposalsTab')}</label>
               <div className="flex items-center">
                 <button
                   onClick={() => handleSettingsChange('proposalsTabEnabled', !settings.proposalsTabEnabled)}
@@ -234,24 +244,20 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
                   />
                 </button>
                 <span className="ml-3 text-sm text-gray-700">
-                  {settings.proposalsTabEnabled ? 'Activé' : 'Désactivé'}
+                  {settings.proposalsTabEnabled ? t('admin.enabled') : t('admin.disabled')}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-gray-500">
-                Activez ou désactivez l'onglet des propositions d'événements
-              </p>
+              <p className="mt-1 text-sm text-gray-500">{t('admin.proposalsTabDesc')}</p>
             </div>
             
-            <button 
+            <button
               onClick={handleSaveSettings}
               className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
             >
-              Enregistrer les paramètres
+              {t('common.save')}
             </button>
             {saveStatus && (
-              <p className={`mt-2 text-sm ${saveStatus.includes('succès') ? 'text-green-600' : 'text-red-600'}`}>
-                {saveStatus}
-              </p>
+              <p className="mt-2 text-sm text-center text-gray-600">{saveStatus}</p>
             )}
           </div>
         </div>
@@ -260,17 +266,17 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
         <div className="bg-white rounded-xl shadow-sm p-6">
           <div className="flex items-center gap-3 mb-4">
             <UploadIcon className="w-6 h-6 text-green-600" />
-            <h3 className="text-lg font-bold text-gray-900">Gestion des données</h3>
+            <h3 className="text-lg font-bold text-gray-900">{t('admin.dataManagement')}</h3>
           </div>
           
           <div className="space-y-4">
             <div>
-              <button 
+              <button
                 onClick={handleBackup}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
               >
-                <DownloadIcon className="w-4 h-4" />
-                <span>Exporter les données</span>
+                <UploadIcon className="w-4 h-4" />
+                <span>{t('admin.export')}</span>
               </button>
               {backupStatus && (
                 <p className="mt-2 text-sm text-green-600">{backupStatus}</p>
@@ -278,26 +284,12 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
             </div>
             
             <div>
-              <div className="mb-2">
-                <input 
-                  id="import-file-input"
-                  type="file" 
-                  accept=".json"
-                  onChange={handleFileChange}
-                  className="block w-full text-sm text-gray-500
-                    file:mr-4 file:py-2 file:px-4
-                    file:rounded-lg file:border-0
-                    file:text-sm file:font-semibold
-                    file:bg-blue-50 file:text-blue-700
-                    hover:file:bg-blue-100"
-                />
-              </div>
-              <button 
-                onClick={handleImport}
+              <button
+                onClick={handleRestore}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700"
               >
-                <UploadIcon className="w-4 h-4" />
-                <span>Importer les données</span>
+                <DownloadIcon className="w-4 h-4" />
+                <span>{t('admin.restore')}</span>
               </button>
               {restoreStatus && (
                 <p className="mt-2 text-sm text-yellow-600">{restoreStatus}</p>
@@ -305,46 +297,140 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
             </div>
             
             <div>
-              <button 
-                onClick={handleRestore}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-              >
-                <UserPlusIcon className="w-4 h-4" />
-                <span>Restaurer les données</span>
-              </button>
+              <div className="space-y-3">
+                <input
+                  id="import-file-input"
+                  type="file"
+                  accept=".json"
+                  onChange={handleFileChange}
+                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+                <button
+                  onClick={handleImport}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  <UserPlusIcon className="w-4 h-4" />
+                  <span>{t('admin.import')}</span>
+                </button>
+              </div>
+              {restoreStatus && (
+                <p className="mt-2 text-sm text-gray-600">{restoreStatus}</p>
+              )}
             </div>
           </div>
+        </div>
+        
+        {/* System Statistics Section */}
+        <div className="bg-white rounded-xl shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <ShieldIcon className="w-6 h-6 text-red-600" />
+            <h3 className="text-lg font-bold text-gray-900">{t('admin.systemStats')}</h3>
+          </div>
+          
+          {loadingStats ? (
+            <div className="flex justify-center items-center h-32">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-red-600"></div>
+            </div>
+          ) : systemStats ? (
+            <div className="space-y-4">
+              {/* User Statistics */}
+              <div className="border border-gray-200 rounded-lg p-4">
+                <h4 className="text-md font-medium text-gray-900 mb-2">{t('admin.userStats')}</h4>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="bg-blue-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.totalUsers')}</p>
+                    <p className="text-lg font-bold">{systemStats.users.total_users || 0}</p>
+                  </div>
+                  <div className="bg-green-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.newUsers')}</p>
+                    <p className="text-lg font-bold">{systemStats.users.new_users_30_days || 0}</p>
+                  </div>
+                  <div className="bg-purple-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.adminUsers')}</p>
+                    <p className="text-lg font-bold">{systemStats.users.admin_count || 0}</p>
+                  </div>
+                  <div className="bg-yellow-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.organizers')}</p>
+                    <p className="text-lg font-bold">{systemStats.users.organizer_count || 0}</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Event Statistics */}
+              <div className="border border-gray-200 rounded-lg p-4">
+                <h4 className="text-md font-medium text-gray-900 mb-2">{t('admin.eventStats')}</h4>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="bg-blue-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.totalEvents')}</p>
+                    <p className="text-lg font-bold">{systemStats.events.total_events || 0}</p>
+                  </div>
+                  <div className="bg-green-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.upcomingEvents')}</p>
+                    <p className="text-lg font-bold">{systemStats.events.upcoming_events || 0}</p>
+                  </div>
+                  <div className="bg-purple-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.confirmedEvents')}</p>
+                    <p className="text-lg font-bold">{systemStats.events.confirmed_events || 0}</p>
+                  </div>
+                  <div className="bg-yellow-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.totalParticipants')}</p>
+                    <p className="text-lg font-bold">{systemStats.events.total_participants || 0}</p>
+                  </div>
+                </div>
+              </div>
+              
+              {/* System Health */}
+              <div className="border border-gray-200 rounded-lg p-4">
+                <h4 className="text-md font-medium text-gray-900 mb-2">{t('admin.systemHealth')}</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-blue-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.totalNotifications')}</p>
+                    <p className="text-lg font-bold">{systemStats.system.total_notifications || 0}</p>
+                  </div>
+                  <div className="bg-yellow-50 p-3 rounded-lg">
+                    <p className="text-sm text-gray-500">{t('admin.unreadNotifications')}</p>
+                    <p className="text-lg font-bold">{systemStats.system.unread_notifications || 0}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-4">
+              <p className="text-gray-500">{t('admin.failedToLoadStats')}</p>
+              <p className="text-sm text-gray-400 mt-2">{t('admin.statsUnavailable')}</p>
+            </div>
+          )}
         </div>
         
         {/* Security Settings */}
         <div className="bg-white rounded-xl shadow-sm p-6 md:col-span-2">
           <div className="flex items-center gap-3 mb-4">
             <ShieldIcon className="w-6 h-6 text-red-600" />
-            <h3 className="text-lg font-bold text-gray-900">Sécurité</h3>
+            <h3 className="text-lg font-bold text-gray-900">{t('admin.security')}</h3>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 border border-gray-200 rounded-lg">
-              <h4 className="font-medium text-gray-900 mb-2">Authentification à deux facteurs</h4>
-              <p className="text-sm text-gray-600 mb-3">Renforcez la sécurité des comptes</p>
+              <h4 className="font-medium text-gray-900 mb-2">{t('admin.twoFactorAuth')}</h4>
+              <p className="text-sm text-gray-600 mb-3">{t('admin.twoFactorAuthDesc')}</p>
               <button className="px-3 py-1 bg-gray-100 text-gray-800 rounded-lg text-sm hover:bg-gray-200">
-                Désactivé
+                {t('admin.disabled')}
               </button>
             </div>
             
             <div className="p-4 border border-gray-200 rounded-lg">
-              <h4 className="font-medium text-gray-900 mb-2">Sessions actives</h4>
-              <p className="text-sm text-gray-600 mb-3">Gérez les sessions des utilisateurs</p>
+              <h4 className="font-medium text-gray-900 mb-2">{t('admin.activeSessions')}</h4>
+              <p className="text-sm text-gray-600 mb-3">{t('admin.activeSessionsDesc')}</p>
               <button className="px-3 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm hover:bg-blue-200">
-                12 sessions
+                {systemStats ? systemStats.users.total_users : '0'} {t('admin.sessions')}
               </button>
             </div>
             
             <div className="p-4 border border-gray-200 rounded-lg">
-              <h4 className="font-medium text-gray-900 mb-2">Journal d'audit</h4>
-              <p className="text-sm text-gray-600 mb-3">Suivez les activités système</p>
+              <h4 className="font-medium text-gray-900 mb-2">{t('admin.auditLog')}</h4>
+              <p className="text-sm text-gray-600 mb-3">{t('admin.auditLogDesc')}</p>
               <button className="px-3 py-1 bg-purple-100 text-purple-800 rounded-lg text-sm hover:bg-purple-200">
-                Voir les logs
+                {t('admin.viewLogs')}
               </button>
             </div>
           </div>

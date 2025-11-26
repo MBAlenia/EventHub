@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { XIcon, CalendarIcon, ClockIcon, MapPinIcon, UsersIcon, DollarSignIcon, BriefcaseIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
 
 const CreateEventModal = ({ onClose, onSubmit }) => {
+  const { t } = useTranslation();
   const [eventData, setEventData] = useState({
     title: '',
     description: '',
@@ -26,23 +28,23 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
     
     // Title validation
     if (!eventData.title.trim()) {
-      newErrors.title = 'Le titre est requis';
+      newErrors.title = t('createEvent.errors.titleRequired');
     } else if (eventData.title.trim().length < 3) {
-      newErrors.title = 'Le titre doit contenir au moins 3 caractères';
+      newErrors.title = t('createEvent.errors.titleTooShort');
     }
     
     // Date validation
     if (!eventData.date) {
-      newErrors.date = 'La date de début est requise';
+      newErrors.date = t('createEvent.errors.startDateRequired');
     }
     
     if (!eventData.time) {
-      newErrors.time = 'L\'heure de début est requise';
+      newErrors.time = t('createEvent.errors.startTimeRequired');
     }
     
     // Location validation
     if (!eventData.location.trim()) {
-      newErrors.location = 'Le lieu est requis';
+      newErrors.location = t('createEvent.errors.locationRequired');
     }
     
     // Participant validation
@@ -51,26 +53,26 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
       const min = parseInt(eventData.minParticipants);
       
       if (max < min) {
-        newErrors.maxParticipants = 'Le nombre maximum de participants doit être supérieur ou égal au minimum';
+        newErrors.maxParticipants = t('createEvent.errors.maxParticipantsTooLow');
       }
       
       if (max < 1) {
-        newErrors.maxParticipants = 'Le nombre maximum de participants doit être supérieur à 0';
+        newErrors.maxParticipants = t('createEvent.errors.maxParticipantsTooLow');
       }
       
       if (min < 1) {
-        newErrors.minParticipants = 'Le nombre minimum de participants doit être supérieur à 0';
+        newErrors.minParticipants = t('createEvent.errors.minParticipantsTooLow');
       }
     }
     
     // Price validation
     if (eventData.pricePerParticipant && parseFloat(eventData.pricePerParticipant) < 0) {
-      newErrors.pricePerParticipant = 'Le prix par participant ne peut pas être négatif';
+      newErrors.pricePerParticipant = t('createEvent.errors.priceNegative');
     }
     
     // Budget validation
     if (eventData.budget && parseFloat(eventData.budget) < 0) {
-      newErrors.budget = 'Le budget ne peut pas être négatif';
+      newErrors.budget = t('createEvent.errors.budgetNegative');
     }
     
     // End date validation
@@ -79,7 +81,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
       const endDate = new Date(`${eventData.endDate}T${eventData.endTime || '00:00'}`);
       
       if (endDate < startDate) {
-        newErrors.endDate = 'La date de fin doit être postérieure à la date de début';
+        newErrors.endDate = t('createEvent.errors.endDateBeforeStartDate');
       }
     }
     
@@ -127,12 +129,12 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-screen overflow-y-auto">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Créer un événement</h2>
+            <h2 className="text-2xl font-bold text-gray-900">{t('createEvent.title')}</h2>
             <button 
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600 transition-colors"
               disabled={isSubmitting}
-              aria-label="Fermer"
+              aria-label={t('common.close')}
             >
               <XIcon />
             </button>
@@ -142,7 +144,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
               <div>
                 <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-2">
-                  Titre de l'événement
+                  {t('createEvent.titleField')}
                 </label>
                 <input
                   type="text"
@@ -153,7 +155,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
                     errors.title ? 'border-red-500' : 'border-gray-300'
                   }`}
-                  placeholder="Nom de l'événement"
+                  placeholder={t('createEvent.titlePlaceholder')}
                   required
                   disabled={isSubmitting}
                 />
@@ -162,7 +164,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-2">
-                  Catégorie
+                  {t('createEvent.category')}
                 </label>
                 <select
                   id="category"
@@ -172,16 +174,16 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   disabled={isSubmitting}
                 >
-                  <option value="professional">Professionnel</option>
-                  <option value="recreation">Loisirs</option>
-                  <option value="transport">Transport</option>
-                  <option value="food">Restauration</option>
+                  <option value="professional">{t('categories.professional')}</option>
+                  <option value="recreation">{t('categories.recreation')}</option>
+                  <option value="transport">{t('categories.transport')}</option>
+                  <option value="food">{t('categories.food')}</option>
                 </select>
               </div>
               
               <div>
                 <label htmlFor="date" className="block text-sm font-medium text-gray-700 mb-2">
-                  Date de début
+                  {t('createEvent.startDate')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -205,7 +207,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="time" className="block text-sm font-medium text-gray-700 mb-2">
-                  Heure de début
+                  {t('createEvent.startTime')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -229,7 +231,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-2">
-                  Date de fin
+                  {t('createEvent.endDate')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -252,7 +254,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="endTime" className="block text-sm font-medium text-gray-700 mb-2">
-                  Heure de fin
+                  {t('createEvent.endTime')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -272,7 +274,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="location" className="block text-sm font-medium text-gray-700 mb-2">
-                  Lieu
+                  {t('createEvent.location')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -287,7 +289,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                     className={`w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors ${
                       errors.location ? 'border-red-500' : 'border-gray-300'
                     }`}
-                    placeholder="Adresse de l'événement"
+                    placeholder={t('createEvent.locationPlaceholder')}
                     required
                     disabled={isSubmitting}
                   />
@@ -297,7 +299,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="eventType" className="block text-sm font-medium text-gray-700 mb-2">
-                  Type d'événement
+                  {t('createEvent.eventType')}
                 </label>
                 <select
                   id="eventType"
@@ -307,15 +309,15 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   disabled={isSubmitting}
                 >
-                  <option value="onsite">Présentiel</option>
-                  <option value="online">En ligne</option>
-                  <option value="hybrid">Hybride</option>
+                  <option value="onsite">{t('createEvent.onsite')}</option>
+                  <option value="online">{t('createEvent.online')}</option>
+                  <option value="hybrid">{t('createEvent.hybrid')}</option>
                 </select>
               </div>
               
               <div>
                 <label htmlFor="maxParticipants" className="block text-sm font-medium text-gray-700 mb-2">
-                  Participants maximum
+                  {t('createEvent.maxParticipants')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -339,7 +341,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="minParticipants" className="block text-sm font-medium text-gray-700 mb-2">
-                  Participants minimum
+                  {t('createEvent.minParticipants')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -363,7 +365,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="pricePerParticipant" className="block text-sm font-medium text-gray-700 mb-2">
-                  Prix par participant (€)
+                  {t('createEvent.pricePerParticipant')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -388,7 +390,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
               
               <div>
                 <label htmlFor="budget" className="block text-sm font-medium text-gray-700 mb-2">
-                  Budget total (€)
+                  {t('createEvent.budget')}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -414,7 +416,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
             
             <div className="mb-6">
               <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-2">
-                Description
+                {t('createEvent.description')}
               </label>
               <textarea
                 id="description"
@@ -423,7 +425,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                 onChange={handleChange}
                 rows="4"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                placeholder="Description détaillée de l'événement"
+                placeholder={t('createEvent.descriptionPlaceholder')}
                 disabled={isSubmitting}
               ></textarea>
             </div>
@@ -435,7 +437,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                 className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors font-medium"
                 disabled={isSubmitting}
               >
-                Annuler
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
@@ -448,9 +450,9 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    Création en cours...
+                    {t('createEvent.creating')}
                   </>
-                ) : 'Créer l\'événement'}
+                ) : t('createEvent.createButton')}
               </button>
             </div>
           </form>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BellIcon, UserIcon, LogOutIcon, SearchIcon, LogInIcon, MenuIcon, XIcon, CalendarIcon } from './Icons';
+import { useTranslation } from '../translations/TranslationContext';
 
 const Header = ({ 
   currentUser, 
@@ -16,6 +17,7 @@ const Header = ({
   onViewToggle,
   eventsView
 }) => {
+  const { t } = useTranslation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
 
@@ -57,8 +59,8 @@ const Header = ({
               E
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">EventHub</h1>
-              <p className="text-xs text-gray-500">Plateforme d'événements v2.7.0</p>
+              <h1 className="text-2xl font-bold text-gray-900">{t('header.title')}</h1>
+              <p className="text-xs text-gray-500">{t('header.platform')}</p>
             </div>
           </div>
           
@@ -69,14 +71,14 @@ const Header = ({
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
                 <LogInIcon className="w-4 h-4" />
-                <span>Connexion</span>
+                <span>{t('header.login')}</span>
               </button>
             ) : (
               <>
                 <button 
                   onClick={handleNotificationClick}
                   className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                  aria-label="Notifications"
+                  aria-label={t('header.notifications')}
                 >
                   <BellIcon className="w-5 h-5 text-gray-600" />
                   {unreadNotifications > 0 && (
@@ -88,7 +90,7 @@ const Header = ({
                   <button 
                     onClick={handleProfileClick}
                     className="w-10 h-10 bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center text-white font-semibold"
-                    aria-label="Profil"
+                    aria-label={t('header.profile')}
                   >
                     {currentUser && currentUser.name.split(' ').map(n => n[0]).join('')}
                   </button>
@@ -107,7 +109,7 @@ const Header = ({
                         className="w-full text-left px-4 py-2 hover:bg-gray-100 flex items-center gap-2"
                       >
                         <UserIcon className="w-4 h-4" />
-                        Mon profil
+                        {t('header.profile')}
                       </button>
                       <button 
                         onClick={(e) => {
@@ -118,7 +120,7 @@ const Header = ({
                         className="w-full text-left px-4 py-2 hover:bg-gray-100 text-red-600 flex items-center gap-2"
                       >
                         <LogOutIcon className="w-4 h-4" />
-                        Déconnexion
+                        {t('header.logout')}
                       </button>
                     </div>
                   )}
