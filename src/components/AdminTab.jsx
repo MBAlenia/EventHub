@@ -3,7 +3,7 @@ import { UploadIcon, DownloadIcon, ShieldIcon, UserPlusIcon } from './Icons';
 import { useTranslation } from '../translations/TranslationContext';
 import { adminAPI } from '../api';
 
-const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
+const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled, currentUser, userRole }) => {
   const { t } = useTranslation();
   const [backupStatus, setBackupStatus] = useState('');
   const [restoreStatus, setRestoreStatus] = useState('');
@@ -17,6 +17,49 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
   const [importFile, setImportFile] = useState(null);
   const [systemStats, setSystemStats] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
+  const [selectedSite, setSelectedSite] = useState('all');
+  
+  // Get user's sites for filtering
+  const getUserSites = () => {
+    if (currentUser && currentUser.sites) {
+      return currentUser.sites.map(siteObj => siteObj.site || siteObj);
+    }
+    return [];
+  };
+  
+  // Get available sites for the dropdown
+  const getAvailableSites = () => {
+    const userSites = getUserSites();
+    if (userRole === 'super-admin') {
+      // Super admins can see all sites
+      return ['France', 'Spain', 'Portugal', 'United Kingdom'];
+    } else if (userRole === 'admin' && userSites.length > 0) {
+      // Admins can see their own sites
+      return userSites;
+    } else if (userSites.length > 0) {
+      // For other users, show their sites
+      return userSites;
+    }
+    // Fallback to show at least one site
+    return ['France'];
+  };
+
+  // Get initial site selection
+  const getInitialSite = () => {
+    const userSites = getUserSites();
+    if (userSites.length > 0) {
+      return userSites[0]; // Select the first site by default
+    }
+    return 'all'; // Fallback
+  };
+
+  // Set initial site selection
+  useEffect(() => {
+    const initialSite = getInitialSite();
+    if (initialSite !== 'all' && selectedSite === 'all') {
+      setSelectedSite(initialSite);
+    }
+  }, [currentUser]);
 
   // Fetch system settings from backend
   useEffect(() => {
@@ -41,7 +84,12 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
   useEffect(() => {
     const fetchSystemStats = async () => {
       try {
-        const stats = await adminAPI.getSystemStats();
+        // Pass site filter to the API
+        const params = {};
+        if (selectedSite && selectedSite !== 'all') {
+          params.site = selectedSite;
+        }
+        const stats = await adminAPI.getSystemStats(params);
         setSystemStats(stats);
       } catch (error) {
         console.error('Error fetching system stats:', error);
@@ -79,7 +127,7 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
     };
 
     fetchSystemStats();
-  }, []);
+  }, [selectedSite]);
 
   const handleBackup = async () => {
     setBackupStatus(t('admin.creatingBackup'));
@@ -115,6 +163,46 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
       console.error('Error restoring data:', error);
       setRestoreStatus(t('admin.restoreError'));
     }
+  };
+
+  const handleDownloadTemplate = () => {
+    const templateData = {
+      users: [
+        {
+          name: "John Doe",
+          email: "john.doe@company.com",
+          password: "securePassword123",
+          role: "member",
+          department: "Engineering",
+          position: "Software Engineer",
+          phone: "+1234567890",
+          joindate: "2025-01-15",
+          location: "New York, NY",
+          site: "United States",
+          interests: ["technology", "sports"],
+          budgetpreference: 1000,
+          availability: ["weekends", "evenings"],
+          dietaryrestrictions: ["vegetarian"],
+          mobility: "full",
+          profilevisibility: "public",
+          contactsharing: 1,
+          participationhistory: 1,
+          twofactorenabled: 0,
+          sociallogins: {},
+          language: "en"
+        }
+      ]
+    };
+
+    const blob = new Blob([JSON.stringify(templateData, null, 2)], { type: 'application/json' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'user-import-template.json';
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
   };
 
   const handleFileChange = (e) => {
@@ -184,6 +272,33 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
         <h2 className="text-2xl font-bold text-gray-900">{t('admin.title')}</h2>
         <p className="text-gray-600">{t('admin.description')}</p>
       </div>
+      
+      {/* Site Filter for Admins and Super Admins */}
+      {(userRole === 'admin' || userRole === 'super-admin') && (
+        <div className="mb-6 bg-white rounded-xl shadow-sm p-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <h3 className="text-lg font-bold text-gray-900">{t('admin.siteFilter')}</h3>
+            <div className="flex items-center gap-2">
+              <label htmlFor="site-filter" className="text-sm font-medium text-gray-700">
+                {t('admin.filterBySite')}
+              </label>
+              <select
+                id="site-filter"
+                value={selectedSite}
+                onChange={(e) => setSelectedSite(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">{t('admin.allSites')}</option>
+                {getAvailableSites().map((site) => (
+                  <option key={site} value={site}>
+                    {site}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* System Settings */}
@@ -311,6 +426,13 @@ const AdminTab = ({ isProposalsTabEnabled, setIsProposalsTabEnabled }) => {
                 >
                   <UserPlusIcon className="w-4 h-4" />
                   <span>{t('admin.import')}</span>
+                </button>
+                <button
+                  onClick={handleDownloadTemplate}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  <DownloadIcon className="w-4 h-4" />
+                  <span>{t('admin.downloadTemplate')}</span>
                 </button>
               </div>
               {restoreStatus && (

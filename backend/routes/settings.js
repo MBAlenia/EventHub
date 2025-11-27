@@ -4,40 +4,48 @@ const router = express.Router();
 // Placeholder for database client
 let client = null;
 let authenticateToken = null;
-
-// Middleware arrays that can be updated after dependencies are set
-const authMiddlewareArray = [];
-const adminMiddlewareArray = [];
+let authorizeAdmin = null;
 
 // Set dependencies
 const setDependencies = (dbClient, authMiddleware, adminMiddleware) => {
   client = dbClient;
   authenticateToken = authMiddleware;
   authorizeAdmin = adminMiddleware;
-  
-  // Update middleware arrays
-  authMiddlewareArray.length = 0; // Clear array
-  authMiddlewareArray.push(authMiddleware);
-  
-  adminMiddlewareArray.length = 0; // Clear array
-  adminMiddlewareArray.push(getAdminMiddleware());
 };
 
 // Middleware to authorize admin users
 function defaultAuthorizeAdmin(req, res, next) {
-  if (req.user.role !== 'admin') {
+  if (req.user.role !== 'admin' && req.user.role !== 'super-admin') {
     return res.status(403).json({ error: 'Admin access required' });
   }
   next();
 }
 
-// Helper function to get the proper admin authorization middleware
-function getAdminMiddleware() {
-  return authorizeAdmin || defaultAuthorizeAdmin;
+// Wrapper function to apply authentication and admin middleware
+function applyAuthAndAdmin(req, res, next) {
+  // Check if dependencies are set
+  if (!authenticateToken) {
+    return res.status(500).json({ error: 'Authentication middleware not properly configured' });
+  }
+  
+  // Apply authentication middleware
+  authenticateToken(req, res, (authErr) => {
+    if (authErr) return next(authErr);
+    
+    // Apply admin middleware
+    try {
+      // Get the admin middleware function
+      // Use the authorizeAdmin from the closure if available, otherwise use default
+      const adminMiddleware = (typeof authorizeAdmin === 'function') ? authorizeAdmin : defaultAuthorizeAdmin;
+      adminMiddleware(req, res, next);
+    } catch (adminErr) {
+      next(adminErr);
+    }
+  });
 }
 
 // Get system settings
-router.get('/system', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
+router.get('/system', applyAuthAndAdmin, async (req, res) => {
   try {
     const result = await client.query('SELECT * FROM settings WHERE id = 1');
     if (result.rows.length > 0) {
@@ -58,7 +66,7 @@ router.get('/system', authMiddlewareArray, adminMiddlewareArray, async (req, res
 });
 
 // Update system settings
-router.put('/system', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
+router.put('/system', applyAuthAndAdmin, async (req, res) => {
   try {
     const { appName, contactEmail, timezone, proposalsTabEnabled } = req.body;
     
@@ -93,7 +101,7 @@ router.put('/system', authMiddlewareArray, adminMiddlewareArray, async (req, res
 });
 
 // Export all application data
-router.get('/export', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
+router.get('/export', applyAuthAndAdmin, async (req, res) => {
   try {
     // Create a data export object
     const exportData = {
@@ -141,7 +149,7 @@ router.get('/export', authMiddlewareArray, adminMiddlewareArray, async (req, res
 });
 
 // Get system statistics
-router.get('/stats', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
+router.get('/stats', applyAuthAndAdmin, async (req, res) => {
   try {
     // Check if client is properly initialized
     if (!client) {
@@ -149,19 +157,104 @@ router.get('/stats', authMiddlewareArray, adminMiddlewareArray, async (req, res)
       return res.status(500).json({ error: 'Database connection not available' });
     }
     
+    // Check if user is authenticated
+    if (!req.user) {
+      return res.status(401).json({ error: 'User not authenticated' });
+    }
+    
+    // Get the site filter from query parameters
+    const { site } = req.query;
+    
+    // Build site filter conditions
+    let siteFilter = '';
+    let siteParams = [];
+    
+    if (req.user.role === 'admin') {
+      // For admins, filter by their sites
+      // If admin has a specific site filter, check if they belong to that site
+      if (site && site !== 'all') {
+        // Check if admin belongs to the requested site
+        const userSitesQuery = 'SELECT site FROM user_sites WHERE user_id = $1 AND site = $2';
+        const userSitesResult = await client.query(userSitesQuery, [req.user.userId, site]);
+        
+        if (userSitesResult.rows.length === 0) {
+          // Admin doesn't belong to the requested site
+          return res.status(403).json({ error: 'Access denied. You do not have permission to view stats for this site.' });
+        }
+        
+        // Admin belongs to the site, filter by that site
+        siteFilter = ' WHERE e.site = $1';
+        siteParams = [site];
+      } else if (!site || site === 'all') {
+        // No specific site filter, get all sites the admin belongs to
+        const userSitesQuery = 'SELECT site FROM user_sites WHERE user_id = $1';
+        const userSitesResult = await client.query(userSitesQuery, [req.user.userId]);
+        const userSites = userSitesResult.rows.map(row => row.site);
+        
+        if (userSites.length > 0) {
+          const placeholders = userSites.map((_, i) => `$${i + 1}`).join(', ');
+          siteFilter = ` WHERE e.site IN (${placeholders})`;
+          siteParams = userSites;
+        } else {
+          // Admin has no sites, return empty results
+          siteFilter = ' WHERE FALSE';
+        }
+      }
+    } else if (req.user.role === 'super-admin') {
+      // For super-admins, apply site filter if provided
+      if (site && site !== 'all') {
+        siteFilter = ' WHERE e.site = $1';
+        siteParams = [site];
+      }
+      // If no site filter or site is 'all', no filter is applied (can see all sites)
+    }
+    
     // Get user statistics
-    const userStats = await client.query(`
-      SELECT 
-        COUNT(*) as total_users,
-        COUNT(CASE WHEN role = 'admin' THEN 1 END) as admin_count,
-        COUNT(CASE WHEN role = 'organizer' THEN 1 END) as organizer_count,
-        COUNT(CASE WHEN role = 'member' THEN 1 END) as member_count,
-        COUNT(CASE WHEN joindate >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as new_users_30_days
-      FROM users
-    `);
+    // For user stats, we need to join with user_sites to filter by site
+    let userStats;
+    if (req.user.role === 'admin' || (req.user.role === 'super-admin' && site && site !== 'all')) {
+      // For filtered stats, we need to join with user_sites
+      const userStatsWithSiteQuery = `
+        SELECT 
+          COUNT(*) as total_users,
+          COUNT(CASE WHEN u.role = 'admin' THEN 1 END) as admin_count,
+          COUNT(CASE WHEN u.role = 'organizer' THEN 1 END) as organizer_count,
+          COUNT(CASE WHEN u.role = 'member' THEN 1 END) as member_count,
+          COUNT(CASE WHEN u.joindate >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as new_users_30_days
+        FROM users u
+        JOIN user_sites us ON u.id = us.user_id
+        ${siteFilter ? siteFilter.replace(/^\s*WHERE\s+e\./, ' WHERE u.').replace(/^\s*WHERE\s+/, ' AND ') : ''}
+      `;
+      console.log('Executing userStatsWithSiteQuery:', userStatsWithSiteQuery);
+      console.log('siteParams:', siteParams);
+      try {
+        userStats = await client.query(userStatsWithSiteQuery, siteParams);
+      } catch (err) {
+        console.error('Error executing userStatsWithSiteQuery:', err.message);
+        throw err;
+      }
+    } else {
+      // For super-admins with no site filter, get all users
+      const userStatsQuery = `
+        SELECT 
+          COUNT(*) as total_users,
+          COUNT(CASE WHEN role = 'admin' THEN 1 END) as admin_count,
+          COUNT(CASE WHEN role = 'organizer' THEN 1 END) as organizer_count,
+          COUNT(CASE WHEN role = 'member' THEN 1 END) as member_count,
+          COUNT(CASE WHEN joindate >= CURRENT_DATE - INTERVAL '30 days' THEN 1 END) as new_users_30_days
+        FROM users
+      `;
+      console.log('Executing userStatsQuery:', userStatsQuery);
+      try {
+        userStats = await client.query(userStatsQuery);
+      } catch (err) {
+        console.error('Error executing userStatsQuery:', err.message);
+        throw err;
+      }
+    }
       
     // Get event statistics
-    const eventStats = await client.query(`
+    const eventStatsQuery = `
       SELECT 
         COUNT(*) as total_events,
         COUNT(CASE WHEN status = 'confirmed' THEN 1 END) as confirmed_events,
@@ -169,26 +262,36 @@ router.get('/stats', authMiddlewareArray, adminMiddlewareArray, async (req, res)
         COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_events,
         COUNT(CASE WHEN date >= CURRENT_DATE THEN 1 END) as upcoming_events,
         COALESCE(SUM(participants), 0) as total_participants
-      FROM events
-    `);
+      FROM events e
+      WHERE 1=1 ${siteFilter ? (siteFilter === ' WHERE FALSE' ? ' AND FALSE' : siteFilter.replace(/^\s*WHERE\s+/, ' AND ')) : ''}
+    `;
+    console.log('Executing eventStatsQuery:', eventStatsQuery);
+    console.log('siteParams for eventStats:', siteParams);
+    const eventStats = await client.query(eventStatsQuery, siteParams);
       
     // Get proposal statistics
-    const proposalStats = await client.query(`
+    const proposalStatsQuery = `
       SELECT 
         COUNT(*) as total_proposals,
         COUNT(CASE WHEN status = 'approved' THEN 1 END) as approved_proposals,
         COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_proposals,
         COUNT(CASE WHEN status = 'voting' THEN 1 END) as voting_proposals
-      FROM proposals
-    `);
+      FROM proposals p
+      WHERE 1=1 ${siteFilter ? siteFilter.replace(/^\s*WHERE\s+e\./, ' AND p.').replace(/^\s*WHERE\s+/, ' AND ') : ''}
+    `;
+    console.log('Executing proposalStatsQuery:', proposalStatsQuery);
+    console.log('siteParams for proposalStats:', siteParams);
+    const proposalStats = await client.query(proposalStatsQuery, siteParams);
       
     // Get system health
-    const systemHealth = await client.query(`
+    const systemHealthQuery = `
       SELECT 
         COUNT(*) as total_notifications,
-        COUNT(CASE WHEN read = 0 THEN 1 END) as unread_notifications
+        COUNT(CASE WHEN read = false THEN 1 END) as unread_notifications
       FROM notifications
-    `);
+    `;
+    console.log('Executing systemHealthQuery:', systemHealthQuery);
+    const systemHealth = await client.query(systemHealthQuery);
       
     res.json({
       users: userStats.rows[0] || {
@@ -225,7 +328,7 @@ router.get('/stats', authMiddlewareArray, adminMiddlewareArray, async (req, res)
 });
   
 // Import application data
-router.post('/import', authMiddlewareArray, adminMiddlewareArray, async (req, res) => {
+router.post('/import', applyAuthAndAdmin, async (req, res) => {
   try {
     const { data } = req.body;
     

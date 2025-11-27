@@ -1,5 +1,12 @@
 # Version History
 
+## v2.7.3 (2025-11-27)
+
+### Fixed
+- Removed duplicate profile entries in translation files for all languages (English, French, Portuguese, Spanish)
+- Ensured consistency in profile edit and profile sections across all translation files
+- Fixed incorrect key ordering and duplicate keys in translation files
+
 ## v2.7.2 (2025-11-26)
 
 ### Fixed

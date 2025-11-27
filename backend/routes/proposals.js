@@ -18,7 +18,7 @@ const defineRoutes = () => {
   // Get all proposals with optional filtering
   router.get('/', async (req, res) => {
     try {
-      const { search, category, startDate, endDate } = req.query;
+      const { search, category, startDate, endDate, site } = req.query;
       
       // Base query
       let query = 'SELECT * FROM proposals';
@@ -31,6 +31,39 @@ const defineRoutes = () => {
         const searchIndex = values.length + 1;
         conditions.push(`(title ILIKE $${searchIndex} OR description ILIKE $${searchIndex})`);
         values.push(searchValue);
+      }
+      
+      // Add site filter
+      if (site && site !== 'all') {
+        const siteIndex = values.length + 1;
+        conditions.push(`site = $${siteIndex}`);
+        values.push(site);
+      }
+      
+      // For authenticated users, filter by site unless they are super-admin
+      if (req.user) {
+        // If user is not super-admin, filter by their sites or accessibleToAllSites
+        if (req.user.role !== 'super-admin') {
+          // If no specific site filter was provided, filter by user's sites or accessibleToAllSites
+          if (!site || site === 'all') {
+            // Get user's sites
+            const userSitesQuery = 'SELECT site FROM user_sites WHERE user_id = $1';
+            const userSitesResult = await client.query(userSitesQuery, [req.user.userId]);
+            const userSites = userSitesResult.rows.map(row => row.site);
+            
+            if (userSites.length > 0) {
+              const placeholders = userSites.map((_, i) => `$${values.length + i + 1}`).join(', ');
+              const siteCondition = `p.site IN (${placeholders})`;
+              const accessibleCondition = 'accessibleToAllSites = true';
+              const userSiteIndex = values.length + 1;
+              conditions.push(`(${siteCondition} OR ${accessibleCondition})`);
+              values.push(...userSites);
+            } else {
+              // If user has no sites, only show accessibleToAllSites proposals
+              conditions.push('accessibleToAllSites = true');
+            }
+          }
+        }
       }
       
       // Add WHERE clause if there are conditions
@@ -53,7 +86,7 @@ const defineRoutes = () => {
       const {
         title, description, justification, estimatedBudget, proposedDates,
         targetParticipants, suggestedVendors, attachments,
-        anonymous, private: isPrivate
+        anonymous, private: isPrivate, site, siteColor, siteFlag, accessibleToAllSites
       } = req.body;
       
       // Get user information from the authenticated token
@@ -66,18 +99,62 @@ const defineRoutes = () => {
       
       const submittedBy = userResult.rows[0].name;
       
+      // Get user's primary site
+      const userSiteQuery = 'SELECT site FROM user_sites WHERE user_id = $1 AND is_primary = true';
+      const userSiteResult = await client.query(userSiteQuery, [req.user.userId]);
+      const userPrimarySite = userSiteResult.rows.length > 0 ? userSiteResult.rows[0].site : null;
+      
+      // Use the user's primary site if no site is specified
+      const proposalSite = site || userPrimarySite;
+      
+      // Validate site
+      const validSites = ['France', 'Portugal', 'Spain', 'United Kingdom'];
+      if (!proposalSite || !validSites.includes(proposalSite)) {
+        return res.status(400).json({ error: 'Un site valide est requis' });
+      }
+      
+      // Site color and flag validation
+      let proposalSiteColor = siteColor;
+      let proposalSiteFlag = siteFlag;
+      
+      // Set default color and flag based on site if not provided
+      if (!proposalSiteColor || !proposalSiteFlag) {
+        switch (proposalSite) {
+          case 'France':
+            proposalSiteColor = proposalSiteColor || '#0055A4';
+            proposalSiteFlag = proposalSiteFlag || '🇫🇷';
+            break;
+          case 'Spain':
+            proposalSiteColor = proposalSiteColor || '#AA151B';
+            proposalSiteFlag = proposalSiteFlag || '🇪🇸';
+            break;
+          case 'Portugal':
+            proposalSiteColor = proposalSiteColor || '#FF0000';
+            proposalSiteFlag = proposalSiteFlag || '🇵🇹';
+            break;
+          case 'United Kingdom':
+            proposalSiteColor = proposalSiteColor || '#00247D';
+            proposalSiteFlag = proposalSiteFlag || '🇬🇧';
+            break;
+          default:
+            proposalSiteColor = proposalSiteColor || '#6B7280';
+            proposalSiteFlag = proposalSiteFlag || '🌐';
+        }
+      }
+      
       const insertProposalQuery = `
         INSERT INTO proposals (
           title, description, justification, estimatedBudget, proposedDates,
           targetParticipants, suggestedVendors, attachments, submittedBy,
-          anonymous, private
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          anonymous, private, site, siteColor, siteFlag, accessibleToAllSites
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
         RETURNING *
       `;
       
       // Convert boolean values to integers for PostgreSQL compatibility
       const anonymousValue = anonymous ? 1 : 0;
       const privateValue = isPrivate ? 1 : 0;
+      const accessibleToAllSitesValue = accessibleToAllSites ? 1 : 0;
       
       // Handle numeric fields - convert empty strings to null and parse values properly
       let estimatedBudgetValue = estimatedBudget === '' || estimatedBudget === undefined || estimatedBudget === null ? null : parseFloat(estimatedBudget);
@@ -89,7 +166,7 @@ const defineRoutes = () => {
       const values = [
         title, description, justification, estimatedBudgetValue, proposedDates,
         targetParticipantsValue, suggestedVendors, attachments, submittedBy,
-        anonymousValue, privateValue
+        anonymousValue, privateValue, proposalSite, proposalSiteColor, proposalSiteFlag, accessibleToAllSitesValue
       ];
       
       const result = await client.query(insertProposalQuery, values);
@@ -138,7 +215,8 @@ const defineRoutes = () => {
       const { id } = req.params;
       const {
         title, description, justification, estimatedBudget, proposedDates,
-        targetParticipants, suggestedVendors, attachments, anonymous, private: isPrivate
+        targetParticipants, suggestedVendors, attachments, anonymous, private: isPrivate,
+        site, siteColor, siteFlag
       } = req.body;
       
       // First, check if the proposal exists and get the current data
@@ -151,7 +229,7 @@ const defineRoutes = () => {
       
       const currentProposal = getProposalResult.rows[0];
       
-      // Get the name of the authenticated user
+      // Get the name and site of the authenticated user
       const getUserQuery = 'SELECT name FROM users WHERE id = $1';
       const userResult = await client.query(getUserQuery, [req.user.userId]);
       
@@ -161,18 +239,59 @@ const defineRoutes = () => {
       
       const userName = userResult.rows[0].name;
       
+      // Get user's sites
+      const userSitesQuery = 'SELECT site FROM user_sites WHERE user_id = $1';
+      const userSitesResult = await client.query(userSitesQuery, [req.user.userId]);
+      const userSites = userSitesResult.rows.map(row => row.site);
+      
       // Check if the user is the owner of the proposal or an admin
-      if (currentProposal.submittedby !== userName && req.user.role !== 'admin') {
+      if (currentProposal.submittedby !== userName && req.user.role !== 'admin' && req.user.role !== 'super-admin') {
         return res.status(403).json({ error: 'Access denied' });
       }
       
-      // Update the proposal
+      // For admins, check if they can update proposals from this site
+      if (req.user.role === 'admin' && site) {
+        if (!userSites.includes(site)) {
+          return res.status(403).json({ error: 'Access denied. Admins can only update proposals from their own sites.' });
+        }
+      }
+      
+      // Site color and flag validation
+      let proposalSiteColor = siteColor;
+      let proposalSiteFlag = siteFlag;
+      
+      // Set default color and flag based on site if not provided
+      const targetSite = site || currentProposal.site;
+      if (!proposalSiteColor || !proposalSiteFlag) {
+        switch (targetSite) {
+          case 'France':
+            proposalSiteColor = proposalSiteColor || '#0055A4';
+            proposalSiteFlag = proposalSiteFlag || '🇫🇷';
+            break;
+          case 'Spain':
+            proposalSiteColor = proposalSiteColor || '#AA151B';
+            proposalSiteFlag = proposalSiteFlag || '🇪🇸';
+            break;
+          case 'Portugal':
+            proposalSiteColor = proposalSiteColor || '#FF0000';
+            proposalSiteFlag = proposalSiteFlag || '🇵🇹';
+            break;
+          case 'United Kingdom':
+            proposalSiteColor = proposalSiteColor || '#00247D';
+            proposalSiteFlag = proposalSiteFlag || '🇬🇧';
+            break;
+          default:
+            proposalSiteColor = proposalSiteColor || '#6B7280';
+            proposalSiteFlag = proposalSiteFlag || '🌐';
+        }
+      }
+      
       const updateProposalQuery = `
         UPDATE proposals SET
           title = $1, description = $2, justification = $3, estimatedBudget = $4,
           proposedDates = $5, targetParticipants = $6, suggestedVendors = $7,
-          attachments = $8, anonymous = $9, private = $10, updatedat = $11
-        WHERE id = $12
+          attachments = $8, anonymous = $9, private = $10, site = $11, siteColor = $12, siteFlag = $13, updatedat = $14
+        WHERE id = $15
         RETURNING *
       `;
       
@@ -196,6 +315,9 @@ const defineRoutes = () => {
         targetParticipantsValue = parseInt(targetParticipantsValue);
         if (isNaN(targetParticipantsValue)) targetParticipantsValue = null;
       }
+      
+      // Use the provided site or keep the existing one
+      const finalSite = site || currentProposal.site;
 
       const values = [
         title || currentProposal.title,
@@ -208,6 +330,9 @@ const defineRoutes = () => {
         attachments || currentProposal.attachments,
         anonymousValue,
         privateValue,
+        finalSite,
+        proposalSiteColor,
+        proposalSiteFlag,
         new Date(),
         id
       ];
@@ -236,7 +361,7 @@ const defineRoutes = () => {
       
       const currentProposal = getProposalResult.rows[0];
       
-      // Get the name of the authenticated user
+      // Get the name and site of the authenticated user
       const getUserQuery = 'SELECT name FROM users WHERE id = $1';
       const userResult = await client.query(getUserQuery, [req.user.userId]);
       
@@ -246,9 +371,19 @@ const defineRoutes = () => {
       
       const userName = userResult.rows[0].name;
       
+      // Get user's sites
+      const userSitesQuery = 'SELECT site FROM user_sites WHERE user_id = $1';
+      const userSitesResult = await client.query(userSitesQuery, [req.user.userId]);
+      const userSites = userSitesResult.rows.map(row => row.site);
+      
       // Check if the user is the owner of the proposal or an admin
-      if (currentProposal.submittedby !== userName && req.user.role !== 'admin') {
+      if (currentProposal.submittedby !== userName && req.user.role !== 'admin' && req.user.role !== 'super-admin') {
         return res.status(403).json({ error: 'Access denied' });
+      }
+      
+      // For admins, check if they can delete proposals from this site
+      if (req.user.role === 'admin' && !userSites.includes(currentProposal.site)) {
+        return res.status(403).json({ error: 'Access denied. Admins can only delete proposals from their own sites.' });
       }
       
       // Delete the proposal

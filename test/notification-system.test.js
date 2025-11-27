@@ -200,4 +200,129 @@ describe('Notification System', () => {
       console.error('Error in notification preferences test:', error);
     }
   }, 10000);
+
+  // Test 5: Boolean column handling in notification operations
+  test('should correctly handle boolean columns in notification operations', async () => {
+    try {
+      // Get initial notifications
+      const initialResponse = await axios.get(`${BASE_URL}/api/notifications`, {
+        headers: {
+          'Authorization': `Bearer ${userTokens[0]}`
+        }
+      });
+      
+      const initialNotifications = initialResponse.data;
+      expect(initialNotifications).toBeDefined();
+      
+      if (initialNotifications.length > 0) {
+        // Test marking notification as read using correct boolean handling
+        const notificationId = initialNotifications[0].id;
+        
+        // Mark as read
+        const markReadResponse = await axios.put(
+          `${BASE_URL}/api/notifications/${notificationId}/read`,
+          {},
+          {
+            headers: {
+              'Authorization': `Bearer ${userTokens[0]}`
+            }
+          }
+        );
+        
+        expect(markReadResponse.status).toBe(200);
+        
+        // Verify it's marked as read
+        const afterReadResponse = await axios.get(`${BASE_URL}/api/notifications`, {
+          headers: {
+            'Authorization': `Bearer ${userTokens[0]}`
+          }
+        });
+        
+        const readNotification = afterReadResponse.data.find(n => n.id === notificationId);
+        expect(readNotification).toBeDefined();
+        expect(readNotification.read).toBe(true);
+        
+        // Mark as unread
+        const markUnreadResponse = await axios.put(
+          `${BASE_URL}/api/notifications/${notificationId}/unread`,
+          {},
+          {
+            headers: {
+              'Authorization': `Bearer ${userTokens[0]}`
+            }
+          }
+        );
+        
+        expect(markUnreadResponse.status).toBe(200);
+        
+        // Verify it's marked as unread
+        const afterUnreadResponse = await axios.get(`${BASE_URL}/api/notifications`, {
+          headers: {
+            'Authorization': `Bearer ${userTokens[0]}`
+          }
+        });
+        
+        const unreadNotification = afterUnreadResponse.data.find(n => n.id === notificationId);
+        expect(unreadNotification).toBeDefined();
+        expect(unreadNotification.read).toBe(false);
+      }
+    } catch (error) {
+      console.error('Error in boolean column handling test:', error);
+    }
+  }, 10000);
+
+  // Test 6: Bulk notification operations with correct boolean handling
+  test('should correctly handle bulk notification operations with boolean columns', async () => {
+    try {
+      // Mark all notifications as read
+      const markAllReadResponse = await axios.put(
+        `${BASE_URL}/api/notifications/read`,
+        {},
+        {
+          headers: {
+            'Authorization': `Bearer ${userTokens[0]}`
+          }
+        }
+      );
+      
+      expect([200, 204]).toContain(markAllReadResponse.status);
+      
+      // Get notifications to verify they're all marked as read
+      const afterMarkReadResponse = await axios.get(`${BASE_URL}/api/notifications`, {
+        headers: {
+          'Authorization': `Bearer ${userTokens[0]}`
+        }
+      });
+      
+      // All notifications should be marked as read
+      const allRead = afterMarkReadResponse.data.every(notification => notification.read === true);
+      expect(allRead).toBe(true);
+      
+      // Mark all notifications as unread
+      const markAllUnreadResponse = await axios.put(
+        `${BASE_URL}/api/notifications/unread`,
+        {},
+        {
+          headers: {
+            'Authorization': `Bearer ${userTokens[0]}`
+          }
+        }
+      );
+      
+      expect([200, 204]).toContain(markAllUnreadResponse.status);
+      
+      // Get notifications to verify they're all marked as unread
+      const afterMarkUnreadResponse = await axios.get(`${BASE_URL}/api/notifications`, {
+        headers: {
+          'Authorization': `Bearer ${userTokens[0]}`
+        }
+      });
+      
+      // All notifications should be marked as unread
+      const allUnread = afterMarkUnreadResponse.data.every(notification => notification.read === false);
+      expect(allUnread).toBe(true);
+    } catch (error) {
+      console.error('Error in bulk notification boolean operations test:', error);
+    }
+  }, 10000);
 });

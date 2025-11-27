@@ -17,8 +17,14 @@ const SECRET_KEY = process.env.SECRET_KEY || process.env.JWT_SECRET_PROD || 'eve
 // Import database module
 const { client, initializeDatabase, insertSampleData } = require('./modules/database');
 
+// Import migration runner
+const { runMigrations } = require('./run-migrations');
+
 // Middleware
-app.use(cors());
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || "http://localhost:3001",
+  credentials: true
+}));
 app.use(express.json());
 
 // Removed static file serving code since nginx handles this in Docker setup
@@ -28,7 +34,7 @@ app.use(express.json());
 
 // Middleware to authorize admin users
 function authorizeAdmin(req, res, next) {
-  if (req.user.role !== 'admin') {
+  if (req.user.role !== 'admin' && req.user.role !== 'super-admin') {
     return res.status(403).json({ error: 'Admin access required' });
   }
   next();
@@ -53,34 +59,63 @@ const { router: savedSearchesRouter, setDependencies: setSavedSearchesDependenci
 const { initializeSocket, sendNotificationToUser } = require('./modules/socket');
 
 // Set up dependencies for route modules
+console.log('Setting up route dependencies');
 setAuthDatabaseClient(client);
+console.log('Auth database client set');
 // Set SECRET_KEY for auth router
 setSecretKey(SECRET_KEY);
+console.log('Auth secret key set');
 setUsersDependencies(client, authenticateToken, authorizeAdmin);
+console.log('Users dependencies set');
 setEventsDependencies(client, authenticateToken);
+console.log('Events dependencies set');
 setProposalsDependencies(client, authenticateToken);
+console.log('Proposals dependencies set');
 setNotificationsDependencies(client, authenticateToken);
+console.log('Notifications dependencies set');
 setAnalyticsDependencies(client, authenticateToken);
+console.log('Analytics dependencies set');
 setGamificationDependencies(client, authenticateToken, authorizeAdmin);
+console.log('Gamification dependencies set');
 setEventRegistrationsDependencies(client, authenticateToken, authorizeAdmin);
+console.log('Event registrations dependencies set');
 setGeneralDependencies(authenticateToken);
+console.log('General dependencies set');
 // Add settings dependencies
 setSettingsDependencies(client, authenticateToken, authorizeAdmin);
+console.log('Settings dependencies set');
 // Add saved searches dependencies
 setSavedSearchesDependencies(client, authenticateToken);
+console.log('Saved searches dependencies set');
+
+console.log('All dependencies set');
 
 // Use route modules
+console.log('Registering route modules');
 app.use('/api/auth', authRouter);
+console.log('Auth router registered');
 app.use('/api/users', usersRouter);
+console.log('Users router registered');
 app.use('/api/events', eventsRouter);
+console.log('Events router registered');
 app.use('/api/proposals', proposalsRouter);
+console.log('Proposals router registered');
 app.use('/api/notifications', notificationsRouter);
+console.log('Notifications router registered');
 app.use('/api/analytics', analyticsRouter);
+console.log('Analytics router registered');
 app.use('/api/gamification', gamificationRouter);
+console.log('Gamification router registered');
 app.use('/api/event-registrations', eventRegistrationsRouter);
+console.log('Event registrations router registered');
 app.use('/api/settings', settingsRouter);
+console.log('Settings router registered');
 app.use('/api/saved-searches', savedSearchesRouter);
+console.log('Saved searches router registered');
 app.use('/', generalRouter);
+console.log('General router registered');
+
+console.log('All routers registered');
 
 // Create HTTP server and attach Socket.IO
 const server = http.createServer(app);
@@ -94,25 +129,55 @@ const io = new Server(server, {
 // Initialize socket
 initializeSocket(io);
 
-// Initialize database and start server
-initializeDatabase(client)
-  .then(success => {
-    if (success) {
-      // Insert sample data if tables are empty
-      insertSampleData(client, sendNotificationToUser)
-        .then(() => {
-          console.log('Sample data initialization completed');
-        })
-        .catch(err => {
-          console.error('Error inserting sample data:', err.message);
-        });
+// Function to initialize the database and run migrations
+async function initializeApp() {
+  try {
+    await client.connect();
+    console.log('Connected to the PostgreSQL database.');
+    
+    const initSuccess = await initializeDatabase(client);
+    if (!initSuccess) {
+      console.error('Database initialization failed, but continuing with application startup');
     }
-  })
-  .catch(err => {
-    console.error('Error initializing database:', err.message);
-  });
+    console.log('Database initialization completed successfully.');
+    
+    // Run migrations
+    try {
+      await runMigrations();
+      console.log('Migrations completed');
+    } catch (error) {
+      console.error('Error running migrations:', error.message);
+      console.log('Continuing with application startup despite migration errors');
+    }
+    
+    // Insert sample data
+    try {
+      await insertSampleData(client, sendNotificationToUser);
+      console.log('Sample data initialization completed');
+    } catch (error) {
+      console.error('Error inserting sample data:', error.message);
+      console.log('Continuing with application startup despite sample data errors');
+    }
+    
+    // Start server
+    server.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error('Error initializing application:', err.message);
+    console.log('Attempting to start server anyway...');
+    // Try to start server even if initialization fails
+    try {
+      server.listen(PORT, () => {
+        console.log(`Server is running on port ${PORT} despite initialization errors`);
+      });
+    } catch (serverError) {
+      console.error('Error starting server:', serverError.message);
+      process.exit(1);
+    }
+  }
+}
 
-// Start server
-server.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+// Initialize the application
+console.log('Starting EventHub backend application...');
+initializeApp();

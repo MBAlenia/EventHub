@@ -21,8 +21,9 @@ const ProposalsTab = ({
   onVoteError
 }) => {
   const { t } = useTranslation();
+  const [siteFilter, setSiteFilter] = useState('all');
   
-  // Filter proposals based on search query, category, and date range
+  // Filter proposals based on search query, category, date range, and site
   const filterProposals = (proposals) => {
     return proposals.filter(proposal => {
       // Search query filter
@@ -34,13 +35,17 @@ const ProposalsTab = ({
       const matchesCategory = selectedCategory === 'all' || 
         (proposal.category && proposal.category.toLowerCase() === selectedCategory.toLowerCase());
       
+      // Site filter
+      const matchesSite = siteFilter === 'all' || 
+        (proposal.site && proposal.site === siteFilter);
+      
       // For proposals, we'll use the proposeddates field for date filtering
       // This is a simplified approach since proposeddates might be a string
       const matchesDate = (!startDateFilter && !endDateFilter) || 
         (proposal.proposeddates && proposal.proposeddates.includes(startDateFilter)) ||
         (proposal.proposeddates && proposal.proposeddates.includes(endDateFilter));
       
-      return matchesSearch && matchesCategory && matchesDate;
+      return matchesSearch && matchesCategory && matchesSite && matchesDate;
     });
   };
 
@@ -83,6 +88,19 @@ const ProposalsTab = ({
             <option value="social">{t('events.categories.social')}</option>
             <option value="outdoor">{t('events.categories.outdoor')}</option>
             <option value="workshop">{t('events.categories.workshop')}</option>
+          </select>
+          
+          {/* Site Filter */}
+          <select
+            value={siteFilter}
+            onChange={(e) => setSiteFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
+          >
+            <option value="all">{t('events.allSites')}</option>
+            <option value="France">🇫🇷 France</option>
+            <option value="Spain">🇪🇸 Spain</option>
+            <option value="Portugal">🇵🇹 Portugal</option>
+            <option value="United Kingdom">🇬🇧 United Kingdom</option>
           </select>
           
           {/* Date Range Filter */}
@@ -128,6 +146,17 @@ const ProposalsTab = ({
                       <span className="bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full font-medium">
                         {t('proposals.proposal')}
                       </span>
+                      {/* Display site with visual identification */}
+                      {proposal.site && (
+                        <div className="flex items-center gap-1">
+                          <span 
+                            className="w-3 h-3 rounded-full" 
+                            style={{ backgroundColor: proposal.siteColor || '#6B7280' }}
+                            title={proposal.site}
+                          ></span>
+                          <span className="text-xs">{proposal.siteFlag || ''}</span>
+                        </div>
+                      )}
                     </div>
                     <p className="text-sm text-gray-600">
                       {t('proposals.submittedBy', { name: proposal.submittedby })}

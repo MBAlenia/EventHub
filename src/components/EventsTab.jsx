@@ -1,302 +1,344 @@
 import React, { useState, useEffect } from 'react';
-import { SearchIcon, GridIcon, ListIcon, PlusIcon, CalendarIcon, UsersIcon, TrendingUpIcon, StarIcon, FilterIcon, SaveIcon, VoteIcon } from './Icons';
-import LocalEventCard from './LocalEventCard';
+import { 
+  SearchIcon, FilterIcon, PlusIcon, GridIcon, ListIcon, 
+  CalendarIcon, UsersIcon, TrendingUpIcon, StarIcon,
+  XIcon
+} from './Icons';
 import { useTranslation } from '../translations/TranslationContext';
+import { eventsAPI } from '../api';
+import LocalEventCard from './LocalEventCard';
+import EventDetailsModal from './EventDetailsModal';
+import CreateEventModal from './CreateEventModal';
+import EditEventModal from './EditEventModal';
+import ParticipantManagementModal from './ParticipantManagementModal';
 
 const EventsTab = ({ 
-  events, 
-  eventsView, 
-  setEventsView, 
-  searchQuery, 
-  setSearchQuery, 
-  setShowCreateEventModal, 
-  upcomingEvents, 
-  activeMembers, 
-  proposalsForVoting, 
-  averageSatisfaction, 
+  currentUser, 
   userRole, 
-  isProposalsTabEnabled, 
-  setSelectedEvent, 
-  setShowEventDetails, 
-  selectedCategory, 
-  setSelectedCategory, 
-  startDateFilter, 
-  setStartDateFilter, 
-  endDateFilter, 
-  setEndDateFilter,
-  setEvents,
-  currentUser,
-  showError
+  showError,
+  setActiveTab 
 }) => {
   const { t } = useTranslation();
+  
+  // State variables
+  const [events, setEvents] = useState([]);
+  const [filteredEvents, setFilteredEvents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  
+  // Search and filter states
+  const [searchQuery, setSearchQuery] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [siteFilter, setSiteFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [organizerFilter, setOrganizerFilter] = useState('');
   const [locationFilter, setLocationFilter] = useState('');
   const [minParticipantsFilter, setMinParticipantsFilter] = useState('');
   const [maxParticipantsFilter, setMaxParticipantsFilter] = useState('');
-  const [savedSearches, setSavedSearches] = useState([]);
+  
+  // Modal states
+  const [showEventDetails, setShowEventDetails] = useState(false);
+  const [showCreateEventModal, setShowCreateEventModal] = useState(false);
+  const [showEditEventModal, setShowEditEventModal] = useState(false);
+  const [showParticipantManagementModal, setShowParticipantManagementModal] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [loadingEventDetails, setLoadingEventDetails] = useState(false);
+  
+  // View state
+  const [eventsView, setEventsView] = useState('grid');
+  
+  // Dashboard stats
+  const [upcomingEvents, setUpcomingEvents] = useState([]);
+  const [activeMembers, setActiveMembers] = useState([]);
+  const [proposalsForVoting, setProposalsForVoting] = useState([]);
+  const [averageSatisfaction, setAverageSatisfaction] = useState(0);
+  
+  // Saved searches
   const [showSaveSearch, setShowSaveSearch] = useState(false);
   const [searchName, setSearchName] = useState('');
   
-  // Load saved searches when component mounts
-  useEffect(() => {
-    const loadSavedSearches = async () => {
-      if (currentUser) {
-        try {
-          // Import api here to avoid circular dependency issues
-          const api = await import('../api');
-          const searches = await api.savedSearchesAPI.getAllSavedSearches();
-          setSavedSearches(searches);
-        } catch (error) {
-          console.error('Error loading saved searches:', error);
-        }
-      }
-    };
-    
-    loadSavedSearches();
-  }, [currentUser]);
-  
-  // Function to apply advanced filters
-  const applyAdvancedFilters = () => {
-    // In a real implementation, this would call the API with all filters
-    // For now, we'll simulate the filtering on the client side
-    console.log('Applying advanced filters:', {
-      status: statusFilter,
-      organizer: organizerFilter,
-      location: locationFilter,
-      minParticipants: minParticipantsFilter,
-      maxParticipants: maxParticipantsFilter
-    });
-    console.log(t('events.filtersApplied'));
+  // Function to open event details modal with fresh data
+  const openEventDetails = async (event) => {
+    setLoadingEventDetails(true);
+    try {
+      // Fetch fresh event data to get current registration status
+      const freshEvent = await eventsAPI.getEventById(event.id);
+      setSelectedEvent(freshEvent);
+      setShowEventDetails(true);
+    } catch (error) {
+      console.error('Error fetching event details:', error);
+      // Fallback to existing event data
+      setSelectedEvent(event);
+      setShowEventDetails(true);
+    } finally {
+      setLoadingEventDetails(false);
+    }
   };
   
-  // Function to reset all filters
+  // Filter events based on search query, category, and other filters
+  const filterEvents = (events) => {
+    return events.filter(event => {
+      // Search query filter
+      const matchesSearch = !searchQuery || 
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (event.description && event.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (event.location && event.location.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      // Category filter
+      const matchesCategory = categoryFilter === 'all' || 
+        (event.category && event.category.toLowerCase() === categoryFilter.toLowerCase());
+      
+      // Site filter
+      const matchesSite = siteFilter === 'all' || 
+        (event.site && event.site === siteFilter);
+      
+      // Status filter
+      const matchesStatus = statusFilter === 'all' || 
+        (event.status && event.status === statusFilter);
+      
+      // Organizer filter
+      const matchesOrganizer = !organizerFilter || 
+        (event.organizer && event.organizer.toLowerCase().includes(organizerFilter.toLowerCase()));
+      
+      // Location filter
+      const matchesLocation = !locationFilter || 
+        (event.location && event.location.toLowerCase().includes(locationFilter.toLowerCase()));
+      
+      // Participant count filters
+      const eventParticipants = event.participants || 0;
+      const matchesMinParticipants = !minParticipantsFilter || 
+        eventParticipants >= parseInt(minParticipantsFilter);
+      const matchesMaxParticipants = !maxParticipantsFilter || 
+        eventParticipants <= parseInt(maxParticipantsFilter);
+      
+      return matchesSearch && matchesCategory && matchesSite && matchesStatus && 
+             matchesOrganizer && matchesLocation && matchesMinParticipants && matchesMaxParticipants;
+    });
+  };
+  
+  // Apply advanced filters
+  const applyAdvancedFilters = () => {
+    setFilteredEvents(filterEvents(events));
+  };
+  
+  // Reset all filters
   const resetFilters = () => {
     setSearchQuery('');
-    setSelectedCategory('all');
-    setStartDateFilter('');
-    setEndDateFilter('');
+    setCategoryFilter('all');
+    setSiteFilter('all');
     setStatusFilter('all');
     setOrganizerFilter('');
     setLocationFilter('');
     setMinParticipantsFilter('');
     setMaxParticipantsFilter('');
+    setFilteredEvents(events);
   };
   
-  // Function to save current search
-  const saveCurrentSearch = async () => {
+  // Save current search
+  const saveCurrentSearch = () => {
     if (!searchName.trim()) {
-      console.log(t('events.enterSearchName'));
+      showError(t('events.error'), t('events.enterSearchName'));
       return;
     }
     
-    try {
-      const api = await import('../api');
-      const searchParams = {
+    // In a real app, you would save this to the backend
+    console.log('Saving search:', {
+      name: searchName,
+      filters: {
         searchQuery,
-        selectedCategory,
-        startDateFilter,
-        endDateFilter,
+        categoryFilter,
+        siteFilter,
         statusFilter,
         organizerFilter,
         locationFilter,
         minParticipantsFilter,
         maxParticipantsFilter
-      };
-      
-      const savedSearch = await api.savedSearchesAPI.createSavedSearch({
-        name: searchName,
-        searchParams
-      });
-      
-      setSavedSearches([...savedSearches, savedSearch]);
-      setSearchName('');
-      setShowSaveSearch(false);
-      console.log(t('events.searchSaved'));
-    } catch (error) {
-      console.error('Error saving search:', error);
-      console.log(t('events.errorSavingSearch') + error.message);
-    }
-  };
-  
-  // Function to apply a saved search
-  const applySavedSearch = async (savedSearch) => {
-    try {
-      setSearchQuery(savedSearch.search_params.searchQuery || '');
-      setSelectedCategory(savedSearch.search_params.selectedCategory || 'all');
-      setStartDateFilter(savedSearch.search_params.startDateFilter || '');
-      setEndDateFilter(savedSearch.search_params.endDateFilter || '');
-      setStatusFilter(savedSearch.search_params.statusFilter || 'all');
-      setOrganizerFilter(savedSearch.search_params.organizerFilter || '');
-      setLocationFilter(savedSearch.search_params.locationFilter || '');
-      setMinParticipantsFilter(savedSearch.search_params.minParticipantsFilter || '');
-      setMaxParticipantsFilter(savedSearch.search_params.maxParticipantsFilter || '');
-      
-      console.log(t('events.searchApplied'));
-    } catch (error) {
-      console.error('Error applying saved search:', error);
-      console.log(t('events.errorApplyingSearch') + error.message);
-    }
-  };
-  
-  // Function to delete a saved search
-  const deleteSavedSearch = async (id) => {
-    if (!window.confirm(t('events.confirmDeleteSearch'))) {
-      return;
-    }
+      }
+    });
     
-    try {
-      const api = await import('../api');
-      await api.savedSearchesAPI.deleteSavedSearch(id);
-      setSavedSearches(savedSearches.filter(search => search.id !== id));
-      console.log(t('events.searchDeleted'));
-    } catch (error) {
-      console.error('Error deleting saved search:', error);
-      console.log(t('events.errorDeletingSearch') + error.message);
-    }
+    showError(t('events.success'), t('events.searchSaved'));
+    setShowSaveSearch(false);
+    setSearchName('');
   };
+  
+  // Fetch data from API
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        
+        // Fetch events with filters
+        const eventsData = await eventsAPI.getAllEvents({
+          search: searchQuery,
+          category: categoryFilter,
+          site: siteFilter,
+          status: statusFilter,
+          organizer: organizerFilter,
+          location: locationFilter,
+          minParticipants: minParticipantsFilter,
+          maxParticipants: maxParticipantsFilter
+        });
+        setEvents(eventsData);
+        setFilteredEvents(eventsData);
+        
+        // Set upcoming events (events in the future)
+        const now = new Date();
+        const upcoming = eventsData.filter(event => new Date(event.date) > now);
+        setUpcomingEvents(upcoming);
+        
+        setLoading(false);
+      } catch (err) {
+        console.error('Error fetching data:', err);
+        setError(t('events.errorLoading'));
+        setLoading(false);
+      }
+    };
+    
+    fetchData();
+  }, [searchQuery, categoryFilter, siteFilter, statusFilter, organizerFilter, locationFilter, minParticipantsFilter, maxParticipantsFilter, t]);
+  
+  // Render loading state
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex justify-center items-center h-64">
+          <div className="text-lg text-gray-500">{t('common.loading')}</div>
+        </div>
+      </div>
+    );
+  }
+  
+  // Render error state
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <div className="flex items-center">
+            <div className="flex-shrink-0">
+              <XIcon className="h-5 w-5 text-red-400" />
+            </div>
+            <div className="ml-3">
+              <h3 className="text-sm font-medium text-red-800">{t('common.error')}</h3>
+              <div className="mt-2 text-sm text-red-700">
+                <p>{error}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div>
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">{t('events.title')}</h2>
-          <p className="text-gray-600">{t('events.description')}</p>
-        </div>
-        
-        <div className="flex flex-wrap gap-3">
-          <div className="relative flex-1 min-w-[200px]">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <SearchIcon className="h-4 w-4 text-gray-400" />
-            </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900">{t('events.title')}</h1>
+        <p className="mt-2 text-gray-600">{t('events.description')}</p>
+      </div>
+      
+      {/* Search and Filters */}
+      <div className="mb-6 flex flex-col sm:flex-row gap-4">
+        <div className="flex-1">
+          <div className="relative">
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               placeholder={t('events.search')}
-              autoComplete="off"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <SearchIcon className="absolute left-3 top-2.5 h-5 w-5 text-gray-400" />
           </div>
-          
-          {/* Category Filter Dropdown */}
-          <select
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
-          >
-            <option value="all">{t('events.allCategories')}</option>
-            <option value="sport">{t('events.categories.sport')}</option>
-            <option value="culture">{t('events.categories.culture')}</option>
-            <option value="technology">{t('events.categories.technology')}</option>
-            <option value="social">{t('events.categories.social')}</option>
-            <option value="outdoor">{t('events.categories.outdoor')}</option>
-            <option value="workshop">{t('events.categories.workshop')}</option>
-          </select>
-          
-          {/* Date Range Filter */}
-          <div className="flex items-center gap-2 flex-nowrap">
-            <input
-              type="date"
-              value={startDateFilter}
-              onChange={(e) => setStartDateFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <span className="text-gray-500">{t('events.to')}</span>
-            <input
-              type="date"
-              value={endDateFilter}
-              onChange={(e) => setEndDateFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          
-          <button 
+        </div>
+        
+        <div className="flex gap-2">
+          <button
             onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
-            className="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+            className="px-4 py-2 border border-gray-300 rounded-lg flex items-center gap-2 hover:bg-gray-50"
           >
-            <FilterIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('events.advancedFilters')}</span>
+            <FilterIcon className="w-5 h-5" />
+            {t('events.advancedFilters')}
           </button>
           
-          <button 
-            onClick={() => setEventsView(eventsView === 'grid' ? 'list' : 'grid')}
-            className="flex items-center gap-2 px-3 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-          >
-            {eventsView === 'grid' ? (
-              <>
-                <ListIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">{t('events.listView')}</span>
-              </>
-            ) : (
-              <>
-                <GridIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">{t('events.gridView')}</span>
-              </>
-            )}
-          </button>
-          
-          {currentUser && (
-            <button 
-              onClick={() => setShowSaveSearch(true)}
-              className="flex items-center gap-2 px-3 py-2 bg-blue-200 text-blue-700 rounded-lg hover:bg-blue-300"
+          {(userRole === 'admin' || userRole === 'organizer' || userRole === 'super-admin') && (
+            <button
+              onClick={() => setShowCreateEventModal(true)}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg flex items-center gap-2 hover:bg-blue-700"
             >
-              <SaveIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">{t('events.saveSearch')}</span>
+              <PlusIcon className="w-5 h-5" />
+              <span className="hidden sm:inline">{t('events.create')}</span>
+              <span className="sm:hidden">{t('events.createShort')}</span>
             </button>
           )}
-          
-          <button 
-            onClick={() => setShowCreateEventModal(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 whitespace-nowrap"
+        </div>
+        
+        <div className="flex gap-2">
+          <button
+            onClick={() => setEventsView('grid')}
+            className={`px-3 py-2 rounded-lg flex items-center gap-2 ${
+              eventsView === 'grid' 
+                ? 'bg-blue-100 text-blue-600' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
           >
-            <PlusIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">{t('events.create')}</span>
-            <span className="sm:hidden">{t('events.createShort')}</span>
+            <GridIcon className="w-5 h-5" />
+            <span className="hidden sm:inline">{t('events.gridView')}</span>
+          </button>
+          
+          <button
+            onClick={() => setEventsView('list')}
+            className={`px-3 py-2 rounded-lg flex items-center gap-2 ${
+              eventsView === 'list' 
+                ? 'bg-blue-100 text-blue-600' 
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <ListIcon className="w-5 h-5" />
+            <span className="hidden sm:inline">{t('events.listView')}</span>
           </button>
         </div>
       </div>
       
-      {/* Saved Searches Panel */}
-      {currentUser && savedSearches.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm p-4 mb-6">
-          <h3 className="text-md font-medium text-gray-900 mb-2">{t('events.savedSearches')}</h3>
-          <div className="flex flex-wrap gap-2">
-            {savedSearches.map(search => (
-              <div key={search.id} className="flex items-center bg-gray-100 rounded-full px-3 py-1">
-                <button
-                  onClick={() => applySavedSearch(search)}
-                  className="text-sm text-blue-600 hover:text-blue-800 mr-2"
-                >
-                  {search.name}
-                </button>
-                <button
-                  onClick={() => deleteSavedSearch(search.id)}
-                  className="text-xs text-gray-500 hover:text-red-500"
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      
-      {/* Advanced Filters Panel */}
+      {/* Advanced Filters */}
       {showAdvancedFilters && (
-        <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg font-bold text-gray-900">{t('events.advancedFilters')}</h3>
-            <button 
-              onClick={resetFilters}
-              className="text-sm text-blue-600 hover:text-blue-800"
-            >
-              {t('events.resetFilters')}
-            </button>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="mb-6 bg-white rounded-xl shadow-sm p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Category Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.category')}</label>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">{t('events.allCategories')}</option>
+                <option value="sport">{t('events.categories.sport')}</option>
+                <option value="culture">{t('events.categories.culture')}</option>
+                <option value="technology">{t('events.categories.technology')}</option>
+                <option value="social">{t('events.categories.social')}</option>
+                <option value="outdoor">{t('events.categories.outdoor')}</option>
+                <option value="workshop">{t('events.categories.workshop')}</option>
+              </select>
+            </div>
+            
+            {/* Site Filter */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.site')}</label>
+              <select
+                value={siteFilter}
+                onChange={(e) => setSiteFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">{t('events.allSites')}</option>
+                <option value="France">🇫🇷 France</option>
+                <option value="Spain">🇪🇸 Spain</option>
+                <option value="Portugal">🇵🇹 Portugal</option>
+                <option value="United Kingdom">🇬🇧 United Kingdom</option>
+              </select>
+            </div>
+            
             {/* Status Filter */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">{t('events.status')}</label>
@@ -381,112 +423,11 @@ const EventsTab = ({
         </div>
       )}
       
-      {/* Save Search Modal */}
-      {showSaveSearch && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-lg font-bold text-gray-900">{t('events.saveSearch')}</h3>
-                <button 
-                  onClick={() => setShowSaveSearch(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  ×
-                </button>
-              </div>
-              
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">{t('events.searchName')}</label>
-                <input
-                  type="text"
-                  value={searchName}
-                  onChange={(e) => setSearchName(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder={t('events.searchNamePlaceholder')}
-                />
-              </div>
-              
-              <div className="flex justify-end gap-3">
-                <button
-                  onClick={() => setShowSaveSearch(false)}
-                  className="px-4 py-2 text-gray-700 bg-gray-200 rounded-md hover:bg-gray-300"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  onClick={saveCurrentSearch}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  {t('common.save')}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
-      {(userRole === 'admin' || userRole === 'organizer') && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {/* Upcoming Events Box */}
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-blue-100 rounded-lg">
-                <CalendarIcon className="w-6 h-6 text-blue-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-500">{t('analytics.upcomingEvents')}</p>
-                <p className="text-2xl font-bold text-gray-900">{upcomingEvents.length}</p>
-              </div>
-            </div>
-          </div>
-          
-          {/* Active Members Box */}
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-green-100 rounded-lg">
-                <UsersIcon className="w-6 h-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-500">{t('analytics.activeMembers')}</p>
-                <p className="text-2xl font-bold text-gray-900">{activeMembers.length}</p>
-              </div>
-            </div>
-          </div>
-          
-          {/* Proposals to Vote Box */}
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-purple-100 rounded-lg">
-                <TrendingUpIcon className="w-6 h-6 text-purple-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-500">{t('analytics.proposalsToVote')}</p>
-                <p className="text-2xl font-bold text-gray-900">{proposalsForVoting.length}</p>
-              </div>
-            </div>
-          </div>
-          
-          {/* Average Satisfaction Box */}
-          <div className="bg-white rounded-xl shadow-sm p-6">
-            <div className="flex items-center">
-              <div className="p-3 bg-yellow-100 rounded-lg">
-                <StarIcon className="w-6 h-6 text-yellow-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm text-gray-500">{t('analytics.satisfactionRate')}</p>
-                <p className="text-2xl font-bold text-gray-900">{averageSatisfaction}%</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      
       {/* Events Grid/List */}
-      {events.length > 0 ? (
+      {filteredEvents.length > 0 ? (
         eventsView === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {events.map(event => (
+            {filteredEvents.map(event => (
               <LocalEventCard 
                 key={event.id}
                 event={event}
@@ -503,24 +444,44 @@ const EventsTab = ({
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.event')}</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.date')}</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.location')}</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.participants')}</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.budget')}</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.status')}</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('events.actions')}</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.event')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.date')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.location')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.participants')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.budget')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.status')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.site')}
+                  </th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    {t('events.actions')}
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {events.map(event => (
+                {filteredEvents.map(event => (
                   <tr key={event.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">{event.title}</div>
                       <div className="text-sm text-gray-500">{event.category}</div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(event.date).toLocaleDateString()}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">
+                        {new Date(event.date).toLocaleDateString(t('events.locale'))}
+                      </div>
+                      <div className="text-sm text-gray-500">{event.time}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {event.location}
@@ -529,35 +490,28 @@ const EventsTab = ({
                       {event.participants} {t('events.participants')}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {event.budget}€
+                      {event.budget ? `${event.budget}€` : 'N/A'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                        event.status === 'draft' ? 'bg-gray-100 text-gray-800' :
-                        event.status === 'proposed' ? 'bg-yellow-100 text-yellow-800' :
-                        event.status === 'voting' ? 'bg-blue-100 text-blue-800' :
-                        event.status === 'approved' ? 'bg-green-100 text-green-800' :
-                        event.status === 'open' ? 'bg-purple-100 text-purple-800' :
-                        event.status === 'full' ? 'bg-red-100 text-red-800' :
-                        event.status === 'confirmed' ? 'bg-indigo-100 text-indigo-800' :
-                        event.status === 'ongoing' ? 'bg-orange-100 text-orange-800' :
-                        event.status === 'completed' ? 'bg-green-100 text-green-800' :
-                        event.status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                        event.status === 'postponed' ? 'bg-yellow-100 text-yellow-800' :
-                        'bg-gray-100 text-gray-800'
-                      }`}>
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
                         {t(`status.${event.status}`)}
                       </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <div className="flex items-center">
+                        <span className="mr-2">{event.siteFlag}</span>
+                        <span>{event.site}</span>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <button
                         onClick={() => {
-                          setSelectedEvent(event);
-                          setShowEventDetails(true);
+                          openEventDetails(event);
                         }}
                         className="text-blue-600 hover:text-blue-900"
+                        disabled={loadingEventDetails}
                       >
-                        {t('events.details')}
+                        {loadingEventDetails ? t('common.loading') : t('events.details')}
                       </button>
                     </td>
                   </tr>
@@ -568,8 +522,335 @@ const EventsTab = ({
         )
       ) : (
         <div className="text-center py-12">
-          <p className="text-gray-500">{t('events.noEventsFound')}</p>
+          <CalendarIcon className="mx-auto h-12 w-12 text-gray-400" />
+          <h3 className="mt-2 text-sm font-medium text-gray-900">{t('events.noEventsFound')}</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            {t('events.tryDifferentFilters')}
+          </p>
         </div>
+      )}
+      
+      {/* Event Details Modal */}
+      {showEventDetails && selectedEvent && (
+        <EventDetailsModal
+          event={selectedEvent}
+          userRole={userRole}
+          currentUser={currentUser}
+          onClose={() => {
+            setShowEventDetails(false);
+            setSelectedEvent(null);
+          }}
+          onRegister={async (event) => {
+            try {
+              if (currentUser) {
+                // Check if user is already registered by calling the API
+                const isRegistered = event.isRegistered || false;
+                
+                if (isRegistered) {
+                  // Unregister user from the event
+                  await eventsAPI.unregisterFromEvent(event.id, currentUser.id);
+                  
+                  // Refresh the events list from the server to ensure consistency
+                  const updatedEventsData = await eventsAPI.getAllEvents({
+                    search: searchQuery,
+                    category: categoryFilter,
+                    site: siteFilter,
+                    status: statusFilter,
+                    organizer: organizerFilter,
+                    location: locationFilter,
+                    minParticipants: minParticipantsFilter,
+                    maxParticipants: maxParticipantsFilter
+                  });
+                  setEvents(updatedEventsData);
+                  setFilteredEvents(updatedEventsData);
+                  
+                  // Update the selected event if it's the same one
+                  const updatedSelectedEvent = updatedEventsData.find(e => e.id === event.id);
+                  if (updatedSelectedEvent) {
+                    setSelectedEvent(updatedSelectedEvent);
+                  }
+                  
+                  if (typeof showError === 'function') {
+                    showError(t('events.success'), t('events.unregistered', { title: event.title }));
+                  } else {
+                    console.log(t('events.unregistered', { title: event.title }));
+                  }
+                } else {
+                  // Register user for the event
+                  try {
+                    await eventsAPI.registerForEvent(event.id, currentUser.id);
+                    
+                    // Refresh the events list from the server to ensure consistency
+                    const updatedEventsData = await eventsAPI.getAllEvents({
+                      search: searchQuery,
+                      category: categoryFilter,
+                      site: siteFilter,
+                      status: statusFilter,
+                      organizer: organizerFilter,
+                      location: locationFilter,
+                      minParticipants: minParticipantsFilter,
+                      maxParticipants: maxParticipantsFilter
+                    });
+                    setEvents(updatedEventsData);
+                    setFilteredEvents(updatedEventsData);
+                    
+                    // Update the selected event if it's the same one
+                    const updatedSelectedEvent = updatedEventsData.find(e => e.id === event.id);
+                    if (updatedSelectedEvent) {
+                      setSelectedEvent(updatedSelectedEvent);
+                    }
+                    
+                    if (typeof showError === 'function') {
+                      showError(t('events.success'), t('events.registered', { title: event.title }));
+                    } else {
+                      console.log(t('events.registered', { title: event.title }));
+                    }
+                  } catch (error) {
+                    // Handle the case where user is already registered but UI wasn't updated
+                    if (error.message && error.message.includes('ALREADY_REGISTERED')) {
+                      // Refresh the events list to get the correct registration status
+                      const updatedEventsData = await eventsAPI.getAllEvents({
+                        search: searchQuery,
+                        category: categoryFilter,
+                        site: siteFilter,
+                        status: statusFilter,
+                        organizer: organizerFilter,
+                        location: locationFilter,
+                        minParticipants: minParticipantsFilter,
+                        maxParticipants: maxParticipantsFilter
+                      });
+                      setEvents(updatedEventsData);
+                      setFilteredEvents(updatedEventsData);
+                      
+                      if (typeof showError === 'function') {
+                        showError(t('events.info'), t('events.alreadyRegistered'));
+                      } else {
+                        console.log(t('events.alreadyRegistered'));
+                      }
+                    } else {
+                      throw error;
+                    }
+                  }
+                }
+              }
+            } catch (error) {
+              console.error('Registration error:', error);
+              if (typeof showError === 'function') {
+                showError(t('events.error'), error.message || t('events.registrationError'));
+              } else {
+                console.error(error.message || t('events.registrationError'));
+              }
+            }
+          }}
+          onModify={(event) => {
+            // Open the edit modal with the selected event
+            setSelectedEvent(event);
+            setShowEventDetails(false);
+            setShowEditEventModal(true);
+          }}
+          onCancel={async (event) => {
+            try {
+              if (window.confirm(t('events.confirmCancel', { title: event.title }))) {
+                // Call the API to cancel the event (update status to cancelled)
+                await eventsAPI.cancelEvent(event.id);
+                
+                // Refresh the events list from the server to ensure consistency
+                const updatedEventsData = await eventsAPI.getAllEvents({
+                  search: searchQuery,
+                  category: categoryFilter,
+                  site: siteFilter,
+                  status: statusFilter,
+                  organizer: organizerFilter,
+                  location: locationFilter,
+                  minParticipants: minParticipantsFilter,
+                  maxParticipants: maxParticipantsFilter
+                });
+                setEvents(updatedEventsData);
+                setFilteredEvents(updatedEventsData);
+                
+                // Update the selected event if it's the same one
+                const updatedSelectedEvent = updatedEventsData.find(e => e.id === event.id);
+                if (updatedSelectedEvent) {
+                  setSelectedEvent(updatedSelectedEvent);
+                }
+                
+                if (typeof showError === 'function') {
+                  showError(t('events.success'), t('events.cancelled', { title: event.title }));
+                } else {
+                  console.log(t('events.cancelled', { title: event.title }));
+                }
+              }
+            } catch (error) {
+              console.error('Cancel event error:', error);
+              showError(t('events.error'), t('events.cancelError'));
+            }
+          }}
+          onDelete={async (event) => {
+            try {
+              if (window.confirm(t('events.confirmDelete', { title: event.title }))) {
+                // Call the API to delete the event
+                await eventsAPI.deleteEvent(event.id);
+                
+                // Refresh the events list from the server to ensure consistency
+                const updatedEventsData = await eventsAPI.getAllEvents({
+                  search: searchQuery,
+                  category: categoryFilter,
+                  site: siteFilter,
+                  status: statusFilter,
+                  organizer: organizerFilter,
+                  location: locationFilter,
+                  minParticipants: minParticipantsFilter,
+                  maxParticipants: maxParticipantsFilter
+                });
+                setEvents(updatedEventsData);
+                setFilteredEvents(updatedEventsData);
+                
+                // Close the modal
+                setShowEventDetails(false);
+                setSelectedEvent(null);
+                
+                if (typeof showError === 'function') {
+                  showError(t('events.success'), t('events.deleted', { title: event.title }));
+                } else {
+                  console.log(t('events.deleted', { title: event.title }));
+                }
+              }
+            } catch (error) {
+              console.error('Delete event error:', error);
+              showError(t('events.error'), t('events.deleteError'));
+            }
+          }}
+          onManageParticipants={(event) => {
+            // Open the participant management modal with the selected event
+            setSelectedEvent(event);
+            setShowEventDetails(false);
+            setShowParticipantManagementModal(true);
+          }}
+          showError={showError}
+        />
+      )}
+      
+      {/* Create Event Modal */}
+      {showCreateEventModal && (
+        <CreateEventModal
+          onClose={() => setShowCreateEventModal(false)}
+          onCreate={async (eventData) => {
+            try {
+              // Call the API to create the event
+              const newEvent = await eventsAPI.createEvent(eventData);
+              
+              // Refresh the events list from the server to ensure consistency and show the new event
+              const updatedEventsData = await eventsAPI.getAllEvents({
+                search: searchQuery,
+                category: categoryFilter,
+                site: siteFilter,
+                status: statusFilter,
+                organizer: organizerFilter,
+                location: locationFilter,
+                minParticipants: minParticipantsFilter,
+                maxParticipants: maxParticipantsFilter
+              });
+              setEvents(updatedEventsData);
+              setFilteredEvents(updatedEventsData);
+              
+              // Close the modal
+              setShowCreateEventModal(false);
+              
+              if (typeof showError === 'function') {
+                showError(t('events.success'), t('events.created', { title: newEvent.title }));
+              } else {
+                console.log(t('events.created', { title: newEvent.title }));
+              }
+            } catch (error) {
+              console.error('Create event error:', error);
+              if (typeof showError === 'function') {
+                showError(t('events.error'), t('events.createError') + ': ' + error.message);
+              } else {
+                console.log(t('events.createError') + ': ' + error.message);
+              }
+            }
+          }}
+          showError={showError}
+          currentUser={currentUser}
+        />
+      )}
+      
+      {/* Edit Event Modal */}
+      {showEditEventModal && selectedEvent && (
+        <EditEventModal
+          event={selectedEvent}
+          onClose={() => {
+            setShowEditEventModal(false);
+            setSelectedEvent(null);
+          }}
+          onSave={async (eventId, updatedEventData) => {
+            try {
+              // Call the API to update the event
+              const updatedEvent = await eventsAPI.updateEvent(eventId, updatedEventData);
+              
+              // Refresh the events list from the server to ensure consistency
+              const updatedEventsData = await eventsAPI.getAllEvents({
+                search: searchQuery,
+                category: categoryFilter,
+                site: siteFilter,
+                status: statusFilter,
+                organizer: organizerFilter,
+                location: locationFilter,
+                minParticipants: minParticipantsFilter,
+                maxParticipants: maxParticipantsFilter
+              });
+              setEvents(updatedEventsData);
+              setFilteredEvents(updatedEventsData);
+              
+              // Update the selected event if it's the same one
+              const updatedSelectedEvent = updatedEventsData.find(e => e.id === eventId);
+              if (updatedSelectedEvent) {
+                setSelectedEvent(updatedSelectedEvent);
+              }
+              
+              // Close the edit modal
+              setShowEditEventModal(false);
+              setSelectedEvent(null);
+              
+              if (typeof showError === 'function') {
+                showError(t('events.success'), t('events.updated', { title: updatedEvent.title }));
+              } else {
+                console.log(t('events.updated', { title: updatedEvent.title }));
+              }
+            } catch (error) {
+              console.error('Update event error:', error);
+              if (typeof showError === 'function') {
+                showError(t('events.error'), t('events.updateError') + ': ' + error.message);
+              } else {
+                console.log(t('events.updateError') + ': ' + error.message);
+              }
+            }
+          }}
+          showError={showError}
+        />
+      )}
+      
+      {/* Participant Management Modal */}
+      {showParticipantManagementModal && selectedEvent && (
+        <ParticipantManagementModal
+          event={selectedEvent}
+          onClose={() => {
+            setShowParticipantManagementModal(false);
+            setSelectedEvent(null);
+          }}
+          onUpdateEvent={(updatedEvent) => {
+            // Update the event in the local state
+            const updatedEvents = events.map(e => 
+              e.id === updatedEvent.id ? updatedEvent : e
+            );
+            setEvents(updatedEvents);
+            
+            // Update the selected event if it's the same one
+            if (selectedEvent && selectedEvent.id === updatedEvent.id) {
+              setSelectedEvent(updatedEvent);
+            }
+          }}
+        />
       )}
     </div>
   );

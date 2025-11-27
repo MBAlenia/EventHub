@@ -2,13 +2,25 @@ const { Client } = require('pg');
 const bcrypt = require('bcrypt');
 
 // Database configuration
+// When running in Docker, connect directly to postgres service
+// When running locally, connect to Docker container via exposed port
+const isDocker = process.env.NODE_ENV === 'production' || process.env.RUNNING_IN_DOCKER === 'true';
 const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5432,
+  host: process.env.DB_HOST || (isDocker ? 'postgres' : 'localhost'),
+  port: process.env.DB_PORT || (isDocker ? 5432 : 5433), // Direct connection in Docker vs exposed port locally
   database: process.env.DB_NAME || process.env.POSTGRES_DB_PROD || 'eventhub',
   user: process.env.DB_USER || process.env.POSTGRES_USER_PROD || 'eventhub_user',
   password: process.env.DB_PASSWORD || process.env.POSTGRES_PASSWORD_PROD || 'eventhub_password',
 };
+
+// Log database configuration (without password for security)
+console.log('Database configuration:', {
+  host: dbConfig.host,
+  port: dbConfig.port,
+  database: dbConfig.database,
+  user: dbConfig.user,
+  isDocker: isDocker
+});
 
 // Create PostgreSQL client
 const client = new Client(dbConfig);
@@ -16,8 +28,7 @@ const client = new Client(dbConfig);
 // Function to initialize database tables
 const initializeDatabase = async (client) => {
   try {
-    await client.connect();
-    console.log('Connected to the PostgreSQL database.');
+    console.log('Initializing database tables...');
     
     // Create users table
     const createUsersTable = `
@@ -39,14 +50,17 @@ const initializeDatabase = async (client) => {
         mobility TEXT,
         profileVisibility VARCHAR(50) DEFAULT 'public',
         contactSharing BOOLEAN DEFAULT false,
-        participationHistory BOOLEAN DEFAULT false,
+        participationHistory TEXT,
         twoFactorEnabled BOOLEAN DEFAULT false,
         socialLogins TEXT,
         language VARCHAR(10) DEFAULT 'en',
-        lastActivity TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        lastActivity TIMESTAMP,
         status VARCHAR(50) DEFAULT 'active',
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        site VARCHAR(255),
+        siteColor VARCHAR(7),
+        siteFlag VARCHAR(10)
       )
     `;
     
@@ -59,19 +73,17 @@ const initializeDatabase = async (client) => {
         id SERIAL PRIMARY KEY,
         title VARCHAR(255) NOT NULL,
         description TEXT,
-        date DATE,
-        time TIME,
+        date DATE NOT NULL,
+        time VARCHAR(50),
         endDate DATE,
-        endTime TIME,
+        endTime VARCHAR(50),
         location VARCHAR(255),
-        organizer VARCHAR(255),
-        participants INTEGER DEFAULT 0,
         maxParticipants INTEGER,
         minParticipants INTEGER,
-        budget DECIMAL,
+        participants INTEGER DEFAULT 0,
+        budget INTEGER,
         status VARCHAR(50) DEFAULT 'draft',
-        votes INTEGER DEFAULT 0,
-        category VARCHAR(255),
+        category VARCHAR(100),
         image VARCHAR(255),
         registrationDeadline DATE,
         waitlistEnabled BOOLEAN DEFAULT false,
@@ -79,25 +91,31 @@ const initializeDatabase = async (client) => {
         departmentRestriction VARCHAR(255),
         prerequisites TEXT,
         difficulty INTEGER,
-        dressCode VARCHAR(255),
+        dressCode VARCHAR(100),
         transportProvided BOOLEAN DEFAULT false,
         accommodationProvided BOOLEAN DEFAULT false,
-        mealsIncluded TEXT,
+        mealsIncluded BOOLEAN DEFAULT false,
         insuranceProvided BOOLEAN DEFAULT false,
         contactEmergency VARCHAR(255),
-        pricePerParticipant DECIMAL,
-        depositRequired DECIMAL,
+        pricePerParticipant INTEGER,
+        depositRequired BOOLEAN DEFAULT false,
         paymentMethods TEXT,
         cancellationPolicy TEXT,
         additionalFees TEXT,
-        eventType VARCHAR(255),
-        recurrencePattern VARCHAR(255),
+        eventType VARCHAR(50) DEFAULT 'onsite',
+        recurrencePattern TEXT,
         externalPartners TEXT,
-        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         createdBy VARCHAR(255),
         approvedBy VARCHAR(255),
-        approvedAt TIMESTAMP
+        approvedAt TIMESTAMP,
+        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        site VARCHAR(255),
+        siteColor VARCHAR(7),
+        siteFlag VARCHAR(10),
+        withdrawalPeriod INTEGER DEFAULT 7,
+        penaltyPoints INTEGER DEFAULT 10,
+        accessibleToAllSites BOOLEAN DEFAULT false
       )
     `;
     
@@ -110,20 +128,19 @@ const initializeDatabase = async (client) => {
         id SERIAL PRIMARY KEY,
         title VARCHAR(255) NOT NULL,
         description TEXT,
-        justification TEXT,
-        estimatedBudget DECIMAL,
         proposedDates TEXT,
-        targetParticipants INTEGER,
-        suggestedVendors TEXT,
-        attachments TEXT,
+        location VARCHAR(255),
+        estimatedBudget INTEGER,
+        category VARCHAR(100),
+        image VARCHAR(255),
+        status VARCHAR(50) DEFAULT 'proposed',
         submittedBy VARCHAR(255),
-        submittedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        anonymous BOOLEAN DEFAULT false,
-        private BOOLEAN DEFAULT false,
-        votesCount INTEGER DEFAULT 0,
-        status VARCHAR(50) DEFAULT 'submitted',
+        department VARCHAR(255),
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        site VARCHAR(255),
+        siteColor VARCHAR(7),
+        siteFlag VARCHAR(10)
       )
     `;
     
@@ -239,6 +256,34 @@ const initializeDatabase = async (client) => {
       // Continue execution even if migration fails
     }
     
+    // Add reminder_sent column if it doesn't exist (migration for existing databases)
+    try {
+      // First check if the column exists
+      const columnCheckQuery = `
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'event_registrations' AND column_name = 'reminder_sent'
+      `;
+      
+      const columnCheckResult = await client.query(columnCheckQuery);
+      
+      if (columnCheckResult.rows.length === 0) {
+        // Column doesn't exist, add it
+        console.log('Adding reminder_sent column to event_registrations table...');
+        const addReminderSentColumn = `
+          ALTER TABLE event_registrations 
+          ADD COLUMN reminder_sent BOOLEAN DEFAULT false
+        `;
+        await client.query(addReminderSentColumn);
+        console.log('reminder_sent column added to event_registrations table.');
+      } else {
+        console.log('reminder_sent column already exists in event_registrations table.');
+      }
+    } catch (err) {
+      console.error('Error adding reminder_sent column:', err.message);
+      // Continue execution even if migration fails
+    }
+    
     // Create event_votes table
     const createEventVotesTable = `
       CREATE TABLE IF NOT EXISTS event_votes (
@@ -287,9 +332,47 @@ const initializeDatabase = async (client) => {
     await client.query(createSettingsTable);
     console.log('Settings table created or already exists.');
     
+    // Create gamification_penalty table
+    const createGamificationPenaltyTable = `
+      CREATE TABLE IF NOT EXISTS gamification_penalty (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        event_id INTEGER NOT NULL,
+        penalty_points INTEGER DEFAULT 10,
+        reason VARCHAR(255),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+      )
+    `;
+    
+    await client.query(createGamificationPenaltyTable);
+    console.log('Gamification penalty table created or already exists.');
+    
+    // Create user_sites table for multi-site support
+    const createUserSitesTable = `
+      CREATE TABLE IF NOT EXISTS user_sites (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        site VARCHAR(255) NOT NULL,
+        site_color VARCHAR(7),
+        site_flag VARCHAR(10),
+        is_primary BOOLEAN DEFAULT false,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        UNIQUE(user_id, site)
+      )
+    `;
+    
+    await client.query(createUserSitesTable);
+    console.log('User sites table created or already exists.');
+    
     return true;
   } catch (err) {
     console.error('Error initializing database:', err.message);
+    console.error('Stack trace:', err.stack);
+    // Don't throw error to prevent app crash, just log it and return false
     return false;
   }
 };
@@ -316,19 +399,31 @@ const insertSampleData = async (client, sendNotificationToUser) => {
       console.log('Inserting sample notifications and analytics...');
       // Insert sample notifications after a short delay to ensure users are inserted
       setTimeout(async () => {
-        await insertSampleNotifications(client, sendNotificationToUser);
-        await insertSampleAnalytics(client);
+        try {
+          await insertSampleNotifications(client, sendNotificationToUser);
+          await insertSampleAnalytics(client);
+        } catch (insertError) {
+          console.error('Error inserting sample data:', insertError.message);
+          // Continue execution even if sample data insertion fails
+        }
       }, 1000);
     }
     
     // Initialize gamification data
     setTimeout(async () => {
-      await initializeGamificationData(client);
+      try {
+        await initializeGamificationData(client);
+      } catch (gamificationError) {
+        console.error('Error initializing gamification data:', gamificationError.message);
+        // Continue execution even if gamification initialization fails
+      }
     }, 2000);
     
     return true;
   } catch (err) {
     console.error('Error inserting sample data:', err.message);
+    console.error('Stack trace:', err.stack);
+    // Don't throw error to prevent app crash, just log it and return false
     return false;
   }
 };
@@ -363,7 +458,10 @@ const insertSampleUsers = async (client) => {
       twoFactorEnabled: true,
       socialLogins: '["google"]',
       lastActivity: new Date(currentDate.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
-      status: 'active'
+      status: 'active',
+      site: 'France',
+      siteColor: '#0055A4',  // Blue color for France
+      siteFlag: '🇫🇷'        // French flag emoji
     },
     {
       name: 'Sarah Martin',
@@ -386,7 +484,10 @@ const insertSampleUsers = async (client) => {
       twoFactorEnabled: false,
       socialLogins: '["facebook"]',
       lastActivity: new Date(currentDate.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
-      status: 'active'
+      status: 'active',
+      site: 'France',
+      siteColor: '#0055A4',  // Blue color for France
+      siteFlag: '🇫🇷'        // French flag emoji
     },
     {
       name: 'Thomas Dubois',
@@ -409,7 +510,88 @@ const insertSampleUsers = async (client) => {
       twoFactorEnabled: true,
       socialLogins: '[]',
       lastActivity: new Date(currentDate.getTime() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
-      status: 'inactive'
+      status: 'inactive',
+      site: 'France',
+      siteColor: '#0055A4',  // Blue color for France
+      siteFlag: '🇫🇷'        // French flag emoji
+    },
+    {
+      name: 'Carlos Rodriguez',
+      email: 'carlos.rodriguez@example.com',
+      password: 'password123',
+      role: 'admin',
+      department: 'Marketing',
+      position: 'Regional Manager',
+      phone: '06 12 34 56 79',
+      joinDate: twoYearsAgo.toISOString().split('T')[0], // 2 years ago
+      location: 'Madrid',
+      interests: '["sport", "culture", "cuisine"]',
+      budgetPreference: 50,
+      availability: '["weekend", "evening"]',
+      dietaryRestrictions: '["vegetarian"]',
+      mobility: '["driving-license"]',
+      profileVisibility: 'members',
+      contactSharing: true,
+      participationHistory: true,
+      twoFactorEnabled: true,
+      socialLogins: '["google"]',
+      lastActivity: new Date(currentDate.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(), // 2 days ago
+      status: 'active',
+      site: 'Spain',
+      siteColor: '#AA151B',  // Red color for Spain
+      siteFlag: '🇪🇸'        // Spanish flag emoji
+    },
+    {
+      name: 'Maria Silva',
+      email: 'maria.silva@example.com',
+      password: 'password123',
+      role: 'organizer',
+      department: 'HR',
+      position: 'Team Leader',
+      phone: '06 98 76 54 33',
+      joinDate: oneYearAgo.toISOString().split('T')[0], // 1 year ago
+      location: 'Lisbon',
+      interests: '["travel", "music", "reading"]',
+      budgetPreference: 30,
+      availability: '["weekend"]',
+      dietaryRestrictions: '[]',
+      mobility: '["driving-license", "public-transport"]',
+      profileVisibility: 'public',
+      contactSharing: true,
+      participationHistory: true,
+      twoFactorEnabled: false,
+      socialLogins: '["facebook"]',
+      lastActivity: new Date(currentDate.getTime() - 5 * 24 * 60 * 60 * 1000).toISOString(), // 5 days ago
+      status: 'active',
+      site: 'Portugal',
+      siteColor: '#FF0000',  // Red color for Portugal
+      siteFlag: '🇵🇹'        // Portuguese flag emoji
+    },
+    {
+      name: 'James Wilson',
+      email: 'james.wilson@example.com',
+      password: 'password123',
+      role: 'admin',
+      department: 'IT',
+      position: 'Manager',
+      phone: '06 11 22 33 45',
+      joinDate: sixMonthsAgo.toISOString().split('T')[0], // 6 months ago
+      location: 'London',
+      interests: '["gaming", "technology", "movies"]',
+      budgetPreference: 20,
+      availability: '["evening"]',
+      dietaryRestrictions: '["gluten-free"]',
+      mobility: '["public-transport"]',
+      profileVisibility: 'members',
+      contactSharing: false,
+      participationHistory: true,
+      twoFactorEnabled: true,
+      socialLogins: '[]',
+      lastActivity: new Date(currentDate.getTime() - 1 * 24 * 60 * 60 * 1000).toISOString(), // 1 day ago
+      status: 'active',
+      site: 'United Kingdom',
+      siteColor: '#00247D',  // Blue color for United Kingdom
+      siteFlag: '🇬🇧'        // UK flag emoji
     }
   ];
 
@@ -421,8 +603,9 @@ const insertSampleUsers = async (client) => {
         INSERT INTO users (
           name, email, password, role, department, position, phone, joinDate, location,
           interests, budgetPreference, availability, dietaryRestrictions, mobility,
-          profileVisibility, contactSharing, participationHistory, twoFactorEnabled, socialLogins, lastActivity, status
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+          profileVisibility, contactSharing, participationHistory, twoFactorEnabled, socialLogins, lastActivity, status, site, siteColor, siteFlag
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+        RETURNING id
       `;
 
       // Convert boolean values to integers for PostgreSQL compatibility
@@ -435,11 +618,24 @@ const insertSampleUsers = async (client) => {
         user.phone, user.joinDate, user.location, user.interests, user.budgetPreference,
         user.availability, user.dietaryRestrictions, user.mobility, user.profileVisibility,
         contactSharingValue, participationHistoryValue, twoFactorEnabledValue, user.socialLogins,
-        user.lastActivity, user.status
+        user.lastActivity, user.status, user.site, user.siteColor, user.siteFlag
       ];
 
-      await client.query(insertUserQuery, values);
-      console.log(`User ${user.name} inserted successfully.`);
+      const result = await client.query(insertUserQuery, values);
+      const userId = result.rows[0].id;
+      console.log(`User ${user.name} inserted successfully with ID ${userId}.`);
+      
+      // Insert user site into user_sites table
+      const insertUserSiteQuery = `
+        INSERT INTO user_sites (user_id, site, site_color, site_flag, is_primary)
+        VALUES ($1, $2, $3, $4, $5)
+      `;
+      
+      await client.query(insertUserSiteQuery, [
+        userId, user.site, user.siteColor, user.siteFlag, true
+      ]);
+      
+      console.log(`User site for ${user.name} inserted successfully.`);
     } catch (err) {
       console.error(`Error inserting user ${user.name}:`, err.message);
     }

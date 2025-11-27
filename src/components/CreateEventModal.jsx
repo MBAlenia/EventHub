@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { XIcon, CalendarIcon, ClockIcon, MapPinIcon, UsersIcon, DollarSignIcon, BriefcaseIcon } from './Icons';
 import { useTranslation } from '../translations/TranslationContext';
 
-const CreateEventModal = ({ onClose, onSubmit }) => {
+const CreateEventModal = ({ onClose, onCreate }) => {
   const { t } = useTranslation();
   const [eventData, setEventData] = useState({
     title: '',
@@ -115,7 +115,7 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
     setIsSubmitting(true);
     
     try {
-      await onSubmit(eventData);
+      await onCreate(eventData);
     } catch (err) {
       console.error('Error submitting event:', err);
       // Handle error (show message to user)
@@ -174,6 +174,10 @@ const CreateEventModal = ({ onClose, onSubmit }) => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   disabled={isSubmitting}
                 >
+                  <option value="training">{t('categories.training')}</option>
+                  <option value="eventParty">{t('categories.eventParty')}</option>
+                  <option value="seminar">{t('categories.seminar')}</option>
+                  <option value="salon">{t('categories.salon')}</option>
                   <option value="professional">{t('categories.professional')}</option>
                   <option value="recreation">{t('categories.recreation')}</option>
                   <option value="transport">{t('categories.transport')}</option>

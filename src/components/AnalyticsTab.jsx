@@ -33,14 +33,16 @@ ChartJS.register(
   Filler
 );
 
-const AnalyticsTab = ({ analytics, userRole, showError }) => {
+const AnalyticsTab = ({ analytics, userRole, currentUser, showError }) => {
   const { t } = useTranslation();
   const [detailedAnalytics, setDetailedAnalytics] = useState({
     events: [],
     userParticipation: [],
     categoryDistribution: [],
     statusDistribution: [],
-    participationTrends: []
+    participationTrends: [],
+    participationRateByEvent: [],
+    overallParticipationRate: []
   });
   const [loading, setLoading] = useState(true);
   const [reportType, setReportType] = useState('event_summary');
@@ -48,24 +50,75 @@ const AnalyticsTab = ({ analytics, userRole, showError }) => {
   const [endDate, setEndDate] = useState('');
   const [generatedReport, setGeneratedReport] = useState(null);
   const [reportLoading, setReportLoading] = useState(false);
+  const [selectedSite, setSelectedSite] = useState('all');
+  
+  // Get user's sites for filtering
+  const getUserSites = () => {
+    if (currentUser && currentUser.sites) {
+      return currentUser.sites.map(siteObj => siteObj.site || siteObj);
+    }
+    return [];
+  };
+  
+  // Get available sites for the dropdown
+  const getAvailableSites = () => {
+    const userSites = getUserSites();
+    if (userRole === 'super-admin') {
+      // Super admins can see all sites
+      return ['France', 'Spain', 'Portugal', 'United Kingdom'];
+    } else if (userRole === 'admin' && userSites.length > 0) {
+      // Admins can see their own sites
+      return userSites;
+    } else if (userSites.length > 0) {
+      // For other users, show their sites
+      return userSites;
+    }
+    // Fallback to show at least one site
+    return ['France'];
+  };
+
+  // Get initial site selection
+  const getInitialSite = () => {
+    const userSites = getUserSites();
+    if (userSites.length > 0) {
+      return userSites[0]; // Select the first site by default
+    }
+    return 'all'; // Fallback
+  };
+
+  // Set initial site selection
+  useEffect(() => {
+    const initialSite = getInitialSite();
+    if (initialSite !== 'all' && selectedSite === 'all') {
+      setSelectedSite(initialSite);
+    }
+  }, [currentUser]);
 
   // Fetch detailed analytics data for visualization
   useEffect(() => {
     const fetchDetailedAnalytics = async () => {
       try {
-        if (userRole === 'organizer' || userRole === 'admin') {
-          const data = await analyticsAPI.getDetailedAnalytics();
+        if (userRole === 'organizer' || userRole === 'admin' || userRole === 'super-admin') {
+          // Pass site filter to the API
+          const params = {};
+          if (selectedSite && selectedSite !== 'all') {
+            params.site = selectedSite;
+          }
+          const data = await analyticsAPI.getDetailedAnalytics(params);
           setDetailedAnalytics(data);
         }
       } catch (error) {
         console.error('Error fetching detailed analytics data:', error);
+        if (typeof showError === 'function') {
+          showError(t('analytics.error'), t('analytics.errorLoadingData') + error.message);
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchDetailedAnalytics();
-  }, [userRole]);
+  }, [userRole, selectedSite, t, showError]);
 
   // Prepare data for category distribution chart
   const getCategoryDistributionData = () => {
@@ -275,6 +328,33 @@ const AnalyticsTab = ({ analytics, userRole, showError }) => {
           <p className="text-gray-600">{t('analytics.description')}</p>
         </div>
       </div>
+      
+      {/* Site Filter for Admins and Super Admins */}
+      {(userRole === 'admin' || userRole === 'super-admin') && (
+        <div className="mb-6 bg-white rounded-xl shadow-sm p-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <h3 className="text-lg font-bold text-gray-900">{t('analytics.siteFilter')}</h3>
+            <div className="flex items-center gap-2">
+              <label htmlFor="site-filter" className="text-sm font-medium text-gray-700">
+                {t('analytics.filterBySite')}
+              </label>
+              <select
+                id="site-filter"
+                value={selectedSite}
+                onChange={(e) => setSelectedSite(e.target.value)}
+                className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="all">{t('analytics.allSites')}</option>
+                {getAvailableSites().map((site) => (
+                  <option key={site} value={site}>
+                    {site}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
@@ -316,7 +396,7 @@ const AnalyticsTab = ({ analytics, userRole, showError }) => {
       </div>
 
       {/* Charts Section */}
-      {userRole === 'organizer' || userRole === 'admin' ? (
+      {(userRole === 'organizer' || userRole === 'admin' || userRole === 'super-admin') ? (
         <div className="bg-white rounded-xl shadow-sm p-6 mb-8">
           <h3 className="text-lg font-bold text-gray-900 mb-6">{t('analytics.detailedAnalytics')}</h3>
           
@@ -349,13 +429,97 @@ const AnalyticsTab = ({ analytics, userRole, showError }) => {
                   <Bar data={eventStatusData} options={chartOptions} />
                 </div>
               )}
+              
+              {/* Participation Rate by Event */}
+              {detailedAnalytics.participationRateByEvent && detailedAnalytics.participationRateByEvent.length > 0 && (
+                <div>
+                  <h4 className="text-md font-semibold text-gray-900 mb-4">{t('analytics.participationRateByEvent')}</h4>
+                  <div className="max-h-80 overflow-y-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {t('analytics.event')}
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {t('analytics.participationRate')}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {detailedAnalytics.participationRateByEvent.map((event, index) => (
+                          <tr key={index}>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                              {event.title}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              {event.participation_rate}%
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+              
+              {/* Overall Participation Rate by Site */}
+              {detailedAnalytics.overallParticipationRate && detailedAnalytics.overallParticipationRate.length > 0 && (
+                <div>
+                  <h4 className="text-md font-semibold text-gray-900 mb-4">{t('analytics.overallParticipationRate')}</h4>
+                  <div className="max-h-80 overflow-y-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {t('analytics.site')}
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {t('analytics.events')}
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {t('analytics.participants')}
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            {t('analytics.participationRate')}
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-gray-200">
+                        {detailedAnalytics.overallParticipationRate.map((site, index) => (
+                          <tr key={index}>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                              <div className="flex items-center">
+                                <span 
+                                  className="w-3 h-3 rounded-full mr-2" 
+                                  style={{ backgroundColor: site.sitecolor || '#6B7280' }}
+                                ></span>
+                                {site.country}
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              {site.total_events}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              {site.total_participants}
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                              {site.overall_participation_rate}%
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       ) : null}
 
       {/* Reports Section */}
-      {(userRole === 'organizer' || userRole === 'admin') && (
+      {(userRole === 'organizer' || userRole === 'admin' || userRole === 'super-admin') && (
         <div className="bg-white rounded-xl shadow-sm p-6">
           <h3 className="text-lg font-bold text-gray-900 mb-6">{t('analytics.reports')}</h3>
           

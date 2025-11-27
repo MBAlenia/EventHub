@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   XIcon, CalendarIcon, MapPinIcon, UsersIcon, DollarSignIcon, 
   ShareIcon, HeartIcon, CalendarPlusIcon, CheckCircleIcon, 
@@ -10,13 +10,19 @@ import NotificationComposerModal from './NotificationComposerModal';
 
 const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, onModify, onCancel, onDelete, onManageParticipants, showError }) => {
   const { t } = useTranslation();
-  const [isRegistered, setIsRegistered] = useState(event.isRegistered || false);
+  const [isRegistered, setIsRegistered] = useState(event?.isRegistered || false);
   const [showNotificationComposer, setShowNotificationComposer] = useState(false);
   
+  // Check if user is admin or super-admin
+  const isAdmin = userRole === 'admin' || userRole === 'super-admin';
+
+  // Update registration status when event prop changes
+  useEffect(() => {
+    setIsRegistered(event?.isRegistered || false);
+  }, [event?.id, event?.isRegistered]);
+
+  // Handle the case where event is null
   if (!event) return null;
-  
-  // Check if user is admin
-  const isAdmin = userRole === 'admin';
 
   // Function to add event to calendar
   const addToCalendar = () => {
@@ -289,6 +295,20 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
                     {!event.difficulty && t('events.notSpecified')}
                   </p>
                 </div>
+                {/* Display site information */}
+                {event.site && (
+                  <div>
+                    <p className="text-sm text-gray-500">{t('events.site')}</p>
+                    <div className="flex items-center gap-2">
+                      <span 
+                        className="w-3 h-3 rounded-full" 
+                        style={{ backgroundColor: event.sitecolor || '#6B7280' }}
+                        title={event.site}
+                      ></span>
+                      <span className="font-medium">{event.site} {event.siteflag || ''}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
             
@@ -327,10 +347,15 @@ const EventDetailsModal = ({ event, onClose, userRole, currentUser, onRegister, 
             <div className="bg-gray-50 rounded-xl p-6 sticky top-6">
               <div className="mb-6">
                 <button 
-                  className={`w-full py-3 ${isRegistered ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg font-medium mb-3`}
-                  onClick={() => onRegister && onRegister(event)}
+                  className={`w-full py-3 ${(isRegistered) ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'} text-white rounded-lg font-medium mb-3`}
+                  onClick={() => {
+                    if (!isRegistered) {
+                      onRegister && onRegister(event);
+                    }
+                  }}
+                  disabled={isRegistered}
                 >
-                  {isRegistered ? t('events.unregister') : t('events.register')}
+                  {(isRegistered) ? t('events.alreadyRegistered') : t('events.register')}
                 </button>
                 <button 
                   className="w-full py-3 border border-gray-200 rounded-lg flex items-center justify-center gap-2 hover:bg-gray-100"

@@ -35,9 +35,11 @@ const EventHubContainer = ({ onLogout }) => {
   const [showParticipantManagementModal, setShowParticipantManagementModal] = useState(false);
   const [isProposalsTabEnabled, setIsProposalsTabEnabled] = useState(false); // New state for proposals tab
   const [currentUser, setCurrentUser] = useState(null);
+  const [loadingEventDetails, setLoadingEventDetails] = useState(false);
   const [eventsView, setEventsView] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [siteFilter, setSiteFilter] = useState('all');
   const [startDateFilter, setStartDateFilter] = useState('');
   const [endDateFilter, setEndDateFilter] = useState('');
   const [showCreateEventModal, setShowCreateEventModal] = useState(false);
@@ -102,6 +104,7 @@ const EventHubContainer = ({ onLogout }) => {
         const eventsData = await eventsAPI.getAllEvents({
           search: searchQuery,
           category: selectedCategory,
+          site: siteFilter,
           startDate: startDateFilter,
           endDate: endDateFilter
         });
@@ -122,7 +125,7 @@ const EventHubContainer = ({ onLogout }) => {
     };
     
     fetchData();
-  }, [searchQuery, selectedCategory, startDateFilter, endDateFilter]);
+  }, [searchQuery, selectedCategory, siteFilter, startDateFilter, endDateFilter]);
 
   // Fetch notifications data
   useEffect(() => {
@@ -144,7 +147,7 @@ const EventHubContainer = ({ onLogout }) => {
   // Fetch members data for admin panel
   useEffect(() => {
     const fetchMembersData = async () => {
-      if (currentUser && userRole === 'admin') {
+      if (currentUser && (userRole === 'admin' || userRole === 'super-admin')) {
         try {
           const membersData = await usersAPI.getAllUsers();
           setMembers(membersData);
@@ -195,6 +198,24 @@ const EventHubContainer = ({ onLogout }) => {
     
     fetchGamificationData();
   }, [currentUser]);
+
+  // Function to open event details modal with fresh data
+  const openEventDetails = async (event) => {
+    setLoadingEventDetails(true);
+    try {
+      // Fetch fresh event data to get current registration status
+      const freshEvent = await eventsAPI.getEventById(event.id);
+      setSelectedEvent(freshEvent);
+      setShowEventDetails(true);
+    } catch (error) {
+      console.error('Error fetching event details:', error);
+      // Fallback to existing event data
+      setSelectedEvent(event);
+      setShowEventDetails(true);
+    } finally {
+      setLoadingEventDetails(false);
+    }
+  };
 
   // Filter events based on search query, category, and date range
   const filterEvents = (events) => {
@@ -255,6 +276,7 @@ const EventHubContainer = ({ onLogout }) => {
                 // Reset filters when changing tabs
                 setSearchQuery('');
                 setSelectedCategory('all');
+                setSiteFilter('all');
                 setStartDateFilter('');
                 setEndDateFilter('');
                 setActiveTab('events');
@@ -272,6 +294,7 @@ const EventHubContainer = ({ onLogout }) => {
                 // Reset filters when changing tabs
                 setSearchQuery('');
                 setSelectedCategory('all');
+                setSiteFilter('all');
                 setStartDateFilter('');
                 setEndDateFilter('');
                 setActiveTab('my-events');
@@ -289,6 +312,7 @@ const EventHubContainer = ({ onLogout }) => {
                 // Reset filters when changing tabs
                 setSearchQuery('');
                 setSelectedCategory('all');
+                setSiteFilter('all');
                 setStartDateFilter('');
                 setEndDateFilter('');
                 setActiveTab('calendar');
@@ -307,6 +331,7 @@ const EventHubContainer = ({ onLogout }) => {
                   // Reset filters when changing tabs
                   setSearchQuery('');
                   setSelectedCategory('all');
+                  setSiteFilter('all');
                   setStartDateFilter('');
                   setEndDateFilter('');
                   setActiveTab('proposals');
@@ -325,6 +350,7 @@ const EventHubContainer = ({ onLogout }) => {
                 // Reset filters when changing tabs
                 setSearchQuery('');
                 setSelectedCategory('all');
+                setSiteFilter('all');
                 setStartDateFilter('');
                 setEndDateFilter('');
                 setActiveTab('gamification');
@@ -343,6 +369,7 @@ const EventHubContainer = ({ onLogout }) => {
                   // Reset filters when changing tabs
                   setSearchQuery('');
                   setSelectedCategory('all');
+                  setSiteFilter('all');
                   setStartDateFilter('');
                   setEndDateFilter('');
                   setActiveTab('analytics');
@@ -356,12 +383,13 @@ const EventHubContainer = ({ onLogout }) => {
                 {t('nav.analytics')}
               </button>
             )}
-            {userRole === 'admin' && (
+            {(userRole === 'admin' || userRole === 'super-admin') && (
               <button
                 onClick={() => {
                   // Reset filters when changing tabs
                   setSearchQuery('');
                   setSelectedCategory('all');
+                  setSiteFilter('all');
                   setStartDateFilter('');
                   setEndDateFilter('');
                   setActiveTab('members');
@@ -375,12 +403,13 @@ const EventHubContainer = ({ onLogout }) => {
                 {t('nav.members')}
               </button>
             )}
-            {userRole === 'admin' && (
+            {(userRole === 'admin' || userRole === 'super-admin') && (
               <button
                 onClick={() => {
                   // Reset filters when changing tabs
                   setSearchQuery('');
                   setSelectedCategory('all');
+                  setSiteFilter('all');
                   setStartDateFilter('');
                   setEndDateFilter('');
                   setActiveTab('admin');
@@ -418,6 +447,8 @@ const EventHubContainer = ({ onLogout }) => {
             setShowEventDetails={setShowEventDetails}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
+            siteFilter={siteFilter}
+            setSiteFilter={setSiteFilter}
             startDateFilter={startDateFilter}
             setStartDateFilter={setStartDateFilter}
             endDateFilter={endDateFilter}
@@ -439,6 +470,8 @@ const EventHubContainer = ({ onLogout }) => {
             setShowEventDetails={setShowEventDetails}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
+            siteFilter={siteFilter}
+            setSiteFilter={setSiteFilter}
             startDateFilter={startDateFilter}
             setStartDateFilter={setStartDateFilter}
             endDateFilter={endDateFilter}
@@ -468,6 +501,8 @@ const EventHubContainer = ({ onLogout }) => {
             setShowEventDetails={setShowEventDetails}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
+            siteFilter={siteFilter}
+            setSiteFilter={setSiteFilter}
             startDateFilter={startDateFilter}
             setStartDateFilter={setStartDateFilter}
             endDateFilter={endDateFilter}
@@ -495,7 +530,7 @@ const EventHubContainer = ({ onLogout }) => {
           />
         )}
         
-        {activeTab === 'members' && userRole === 'admin' && (
+        {activeTab === 'members' && (userRole === 'admin' || userRole === 'super-admin') && (
           <MembersTab
             members={members}
             searchQuery={searchQuery}
@@ -544,14 +579,17 @@ const EventHubContainer = ({ onLogout }) => {
                 throw error;
               }
             }}
-          onError={showError}
-        />
-      )}
+            onError={showError}
+            currentUser={currentUser}
+          />
+        )}
         
-        {activeTab === 'admin' && userRole === 'admin' && (
+        {activeTab === 'admin' && (userRole === 'admin' || userRole === 'super-admin') && (
           <AdminTab 
             isProposalsTabEnabled={isProposalsTabEnabled}
             setIsProposalsTabEnabled={setIsProposalsTabEnabled}
+            currentUser={currentUser}
+            userRole={userRole}
           />
         )}
       </main>
@@ -629,7 +667,7 @@ const EventHubContainer = ({ onLogout }) => {
       {showCreateEventModal && (
         <CreateEventModal
           onClose={() => setShowCreateEventModal(false)}
-          onSubmit={async (newEvent) => {
+          onCreate={async (newEvent) => {
             try {
               // Call the API to create the event
               const createdEvent = await eventsAPI.createEvent(newEvent);
@@ -664,22 +702,22 @@ const EventHubContainer = ({ onLogout }) => {
           onRegister={async (event) => {
             try {
               if (currentUser) {
-                // Check if user is already registered
-                const isRegistered = event.participantsList && event.participantsList.includes(currentUser.id);
+                // Check if user is already registered by calling the API
+                const isRegistered = event.isRegistered || false;
                 
                 if (isRegistered) {
                   // Unregister user from the event
                   await eventsAPI.unregisterFromEvent(event.id, currentUser.id);
                   
-                  // Update the event's participant count
+                  // Update the event's participant count and registration status
                   const updatedEvents = events.map(e => 
-                    e.id === event.id ? {...e, participants: e.participants - 1} : e
+                    e.id === event.id ? {...e, participants: e.participants - 1, isRegistered: false} : e
                   );
                   setEvents(updatedEvents);
                   
                   // Update the selected event if it's the same one
                   if (selectedEvent && selectedEvent.id === event.id) {
-                    setSelectedEvent({...selectedEvent, participants: selectedEvent.participants - 1});
+                    setSelectedEvent({...selectedEvent, participants: selectedEvent.participants - 1, isRegistered: false});
                   }
                   
                   if (typeof showError === 'function') {
@@ -689,23 +727,42 @@ const EventHubContainer = ({ onLogout }) => {
                   }
                 } else {
                   // Register user for the event
-                  await eventsAPI.registerForEvent(event.id, currentUser.id);
-                  
-                  // Update the event's participant count
-                  const updatedEvents = events.map(e => 
-                    e.id === event.id ? {...e, participants: e.participants + 1} : e
-                  );
-                  setEvents(updatedEvents);
-                  
-                  // Update the selected event if it's the same one
-                  if (selectedEvent && selectedEvent.id === event.id) {
-                    setSelectedEvent({...selectedEvent, participants: selectedEvent.participants + 1});
-                  }
-                  
-                  if (typeof showError === 'function') {
-                    showError(t('events.success'), t('events.registered', { title: event.title }));
-                  } else {
-                    console.log(t('events.registered', { title: event.title }));
+                  try {
+                    await eventsAPI.registerForEvent(event.id, currentUser.id);
+                    
+                    // Update the event's participant count and registration status
+                    const updatedEvents = events.map(e => 
+                      e.id === event.id ? {...e, participants: e.participants + 1, isRegistered: true} : e
+                    );
+                    setEvents(updatedEvents);
+                    
+                    // Update the selected event if it's the same one
+                    if (selectedEvent && selectedEvent.id === event.id) {
+                      setSelectedEvent({...selectedEvent, participants: selectedEvent.participants + 1, isRegistered: true});
+                    }
+                    
+                    if (typeof showError === 'function') {
+                      showError(t('events.success'), t('events.registered', { title: event.title }));
+                    } else {
+                      console.log(t('events.registered', { title: event.title }));
+                    }
+                  } catch (error) {
+                    // Handle the case where user is already registered but UI wasn't updated
+                    if (error.message && error.message.includes('ALREADY_REGISTERED')) {
+                      // Update UI to reflect correct registration status
+                      const updatedEvents = events.map(e => 
+                        e.id === event.id ? {...e, isRegistered: true} : e
+                      );
+                      setEvents(updatedEvents);
+                      
+                      if (selectedEvent && selectedEvent.id === event.id) {
+                        setSelectedEvent({...selectedEvent, isRegistered: true});
+                      }
+                      
+                      showError(t('events.registrationError'), t('events.alreadyRegistered'));
+                    } else {
+                      throw error; // Re-throw other errors
+                    }
                   }
                 }
               } else {
@@ -714,12 +771,12 @@ const EventHubContainer = ({ onLogout }) => {
             } catch (error) {
               console.error('Registration error:', error);
               // Check if it's a specific error we want to handle nicely
-              if (error.message.includes('User already registered for this event')) {
+              if (error.message && error.message.includes('ALREADY_REGISTERED')) {
                 showError(t('events.registrationError'), t('events.alreadyRegistered'));
-              } else if (error.message.includes('Event is full')) {
+              } else if (error.message && error.message.includes('EVENT_FULL')) {
                 showError(t('events.registrationError'), t('events.eventFull'));
               } else {
-                showError(t('events.registrationError'), t('events.registrationError'));
+                showError(t('events.registrationError'), t('events.registrationError') + ': ' + (error.message || ''));
               }
             }
           }}

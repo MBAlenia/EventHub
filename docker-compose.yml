@@ -4,48 +4,46 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "3000:80"
+      - "3001:80"
     restart: always
     depends_on:
-      eventhub-backend:
+      backend:
         condition: service_healthy
     environment:
       - REACT_APP_API_BASE_URL=/api
     networks:
       - app-network
 
-  eventhub-backend:
+  backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     ports:
       - "5002:5002"
-    restart: always
+    environment:
+      - NODE_ENV=development
+      - RUNNING_IN_DOCKER=true
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=eventhub_user
+      - DB_PASSWORD=eventhub_password
+      - DB_NAME=eventhub
+      - SECRET_KEY=eventhub_secret_key
     depends_on:
       postgres:
         condition: service_healthy
-    environment:
-      - PORT=5002
-      - DB_HOST=postgres
-      - DB_PORT=5432
-      - DB_NAME=eventhub
-      - DB_USER=eventhub_user
-      - DB_PASSWORD=eventhub_password
-    # Remove the volume mount to avoid issues with native modules
-    # volumes:
-    #   - ./backend:/app
     networks:
       - app-network
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:5002/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD-SHELL", "node /app/check-db-connection.js"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   postgres:
     image: postgres:14
     ports:
-      - "5432:5432"
+      - "5433:5432"
     restart: always
     environment:
       - POSTGRES_DB=eventhub

@@ -1,0 +1,3 @@
+Release version 2.7.3 - Translation consistency improvements
+
+Fixed duplicate profile entries in translation files for all languages (English, French, Portuguese, Spanish). Ensured consistency in profile edit and profile sections across all translation files. Fixed incorrect key ordering and duplicate keys in translation files. Updated version numbers in all package.json files and VERSION file. Enhanced translation key organization for better maintainability.

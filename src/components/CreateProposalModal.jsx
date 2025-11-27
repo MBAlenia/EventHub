@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { XIcon, DollarSignIcon, CalendarIcon } from './Icons';
 import { useTranslation } from '../translations/TranslationContext';
 
-const CreateProposalModal = ({ onClose, onSubmit }) => {
+const CreateProposalModal = ({ onClose, onCreate }) => {
   const { t } = useTranslation();
   const [proposalData, setProposalData] = useState({
     title: '',
@@ -25,7 +25,7 @@ const CreateProposalModal = ({ onClose, onSubmit }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSubmit(proposalData);
+    onCreate(proposalData);
   };
 
   return (

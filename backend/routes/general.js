@@ -22,7 +22,14 @@ const defineRoutes = () => {
 
   // The "catchall" handler: for any request that doesn't
   // match one above, send back React's index.html file.
+  // But only for non-API requests
   router.get('*', (req, res) => {
+    // Don't serve frontend for API requests
+    if (req.path.startsWith('/api/')) {
+      // Let the API routes handle this
+      return res.status(404).json({ error: 'API endpoint not found' });
+    }
+    
     const indexPath = path.join(__dirname, '../../build/index.html');
     if (fs.existsSync(indexPath)) {
       res.sendFile(indexPath);

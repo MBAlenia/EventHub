@@ -29,11 +29,13 @@ const ProfileModal = ({ user, onClose, onEdit }) => {
                   <h3 className="text-xl font-bold">{user.name}</h3>
                   <p className="text-blue-100">{user.email}</p>
                   <span className={`mt-2 px-3 py-1 rounded-full text-sm font-medium ${
+                    user.role === 'super-admin' ? 'bg-purple-100 text-purple-800' :
                     user.role === 'admin' ? 'bg-red-100 text-red-800' :
                     user.role === 'organizer' ? 'bg-yellow-100 text-yellow-800' :
                     'bg-green-100 text-green-800'
                   }`}>
-                    {user.role === 'admin' ? t('members.roles.admin') : 
+                    {user.role === 'super-admin' ? t('members.roles.superAdmin') : 
+                     user.role === 'admin' ? t('members.roles.admin') : 
                      user.role === 'organizer' ? t('members.roles.organizer') : t('members.roles.member')}
                   </span>
                 </div>

@@ -20,8 +20,8 @@ const Sidebar = ({ activeTab, setActiveTab, userRole }) => {
     { id: 'events', label: t('nav.events'), icon: CalendarIcon, roles: ['member', 'organizer', 'admin'] },
     { id: 'proposals', label: t('nav.proposals'), icon: UsersIcon, roles: ['member', 'organizer', 'admin'] },
     { id: 'analytics', label: t('nav.analytics'), icon: TrendingUpIcon, roles: ['organizer', 'admin'] },
-    { id: 'members', label: t('nav.members'), icon: UserIcon, roles: ['admin'] },
-    { id: 'admin', label: t('nav.admin'), icon: ShieldIcon, roles: ['admin'] }
+    { id: 'members', label: t('nav.members'), icon: UserIcon, roles: ['admin', 'super-admin'] },
+    { id: 'admin', label: t('nav.admin'), icon: ShieldIcon, roles: ['admin', 'super-admin'] }
   ];
 
   const categoryItems = [

@@ -7,6 +7,25 @@ const LocalEventCard = ({ event, currentUser, setSelectedEvent, setShowEventDeta
   const { t } = useTranslation();
   const [votes, setVotes] = useState(event.votes || 0);
   const [hasVoted, setHasVoted] = useState(false);
+  const [loadingEventDetails, setLoadingEventDetails] = useState(false);
+
+  // Function to open event details modal with fresh data
+  const openEventDetails = async (event) => {
+    setLoadingEventDetails(true);
+    try {
+      // Fetch fresh event data to get current registration status
+      const freshEvent = await api.eventsAPI.getEventById(event.id);
+      setSelectedEvent(freshEvent);
+      setShowEventDetails(true);
+    } catch (error) {
+      console.error('Error fetching event details:', error);
+      // Fallback to existing event data
+      setSelectedEvent(event);
+      setShowEventDetails(true);
+    } finally {
+      setLoadingEventDetails(false);
+    }
+  };
 
   // Event status badge component
   const EventStatusBadge = ({ status }) => {
@@ -100,6 +119,17 @@ const LocalEventCard = ({ event, currentUser, setSelectedEvent, setShowEventDeta
               <div className="flex items-center gap-2 mb-2">
                 <h3 className="text-xl font-bold text-gray-900">{event.title}</h3>
                 <EventStatusBadge status={event.status} />
+                {/* Display site with visual identification */}
+                {event.site && (
+                  <div className="flex items-center gap-1">
+                    <span 
+                      className="w-3 h-3 rounded-full" 
+                      style={{ backgroundColor: event.siteColor || '#6B7280' }}
+                      title={event.site}
+                    ></span>
+                    <span className="text-xs">{event.siteFlag || ''}</span>
+                  </div>
+                )}
               </div>
               <p className="text-sm text-gray-600">
                 {t('events.organizedBy')} {event.organizer || ''}
@@ -176,14 +206,17 @@ const LocalEventCard = ({ event, currentUser, setSelectedEvent, setShowEventDeta
               </div>
             </div>
           )}
-          <div className="flex items-center gap-2 text-gray-700">
-            <DollarSignIcon className="w-4 h-4 text-yellow-500" />
-            <span className="text-sm">
-              {event.budget || '' 
-                ? `${t('events.budget')}: ${event.budget}€` 
-                : ''}
-            </span>
-          </div>
+          {/* Only show budget to administrators and super-admins */}
+          {currentUser && (currentUser.role === 'admin' || currentUser.role === 'super-admin') && (
+            <div className="flex items-center gap-2 text-gray-700">
+              <DollarSignIcon className="w-4 h-4 text-yellow-500" />
+              <span className="text-sm">
+                {event.budget || '' 
+                  ? `${t('events.budget')}: ${event.budget}€` 
+                  : ''}
+              </span>
+            </div>
+          )}
           <div className="flex items-center gap-2 text-gray-700">
             <BriefcaseIcon className="w-4 h-4 text-purple-500" />
             <span className="text-sm">{event.category || ''}</span>
@@ -220,12 +253,12 @@ const LocalEventCard = ({ event, currentUser, setSelectedEvent, setShowEventDeta
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
             onClick={() => {
-              setSelectedEvent(event);
-              setShowEventDetails(true);
+              openEventDetails(event);
             }}
-            disabled={event.status === 'full'}
+            disabled={event.status === 'full' || loadingEventDetails}
           >
-            {event.status === 'confirmed' || event.status === 'open' ? t('events.details') : 
+            {loadingEventDetails ? t('common.loading') : 
+             event.status === 'confirmed' || event.status === 'open' ? t('events.details') : 
              event.status === 'full' ? t('events.full') : t('events.see')}
           </button>
         </div>

@@ -13,6 +13,8 @@ const MyEventsTab = ({
   setShowEventDetails,
   selectedCategory,
   setSelectedCategory,
+  siteFilter,
+  setSiteFilter,
   startDateFilter,
   setStartDateFilter,
   endDateFilter,
@@ -24,6 +26,25 @@ const MyEventsTab = ({
   const { t } = useTranslation();
   const [userEvents, setUserEvents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingEventDetails, setLoadingEventDetails] = useState(false);
+
+  // Function to open event details modal with fresh data
+  const openEventDetails = async (event) => {
+    setLoadingEventDetails(true);
+    try {
+      // Fetch fresh event data to get current registration status
+      const freshEvent = await eventsAPI.getEventById(event.id);
+      setSelectedEvent(freshEvent);
+      setShowEventDetails(true);
+    } catch (error) {
+      console.error('Error fetching event details:', error);
+      // Fallback to existing event data
+      setSelectedEvent(event);
+      setShowEventDetails(true);
+    } finally {
+      setLoadingEventDetails(false);
+    }
+  };
 
   // Load user's events when component mounts or currentUser changes
   useEffect(() => {
@@ -69,7 +90,7 @@ const MyEventsTab = ({
     );
   };
 
-  // Filter events based on search query, category, and date range
+  // Filter events based on search query, category, site, and date range
   const filterEvents = (events) => {
     return events.filter(event => {
       // Search query filter
@@ -82,12 +103,16 @@ const MyEventsTab = ({
       const matchesCategory = selectedCategory === 'all' || 
         (event.category && event.category.toLowerCase() === selectedCategory.toLowerCase());
       
+      // Site filter
+      const matchesSite = siteFilter === 'all' || 
+        (event.site && event.site === siteFilter);
+      
       // Date range filter
       const eventDate = new Date(event.date);
       const matchesStartDate = !startDateFilter || eventDate >= new Date(startDateFilter);
       const matchesEndDate = !endDateFilter || eventDate <= new Date(endDateFilter);
       
-      return matchesSearch && matchesCategory && matchesStartDate && matchesEndDate;
+      return matchesSearch && matchesCategory && matchesSite && matchesStartDate && matchesEndDate;
     });
   };
 
@@ -112,6 +137,23 @@ const MyEventsTab = ({
                   </span>
                 ) : (
                   <EventStatusBadge status={event.status} />
+                )}
+                {/* Show "déjà inscrit" if user is registered for the event */}
+                {event.isRegistered && (
+                  <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-medium">
+                    {t('events.alreadyRegistered')}
+                  </span>
+                )}
+                {/* Display site with visual identification */}
+                {event.site && (
+                  <div className="flex items-center gap-1">
+                    <span 
+                      className="w-3 h-3 rounded-full" 
+                      style={{ backgroundColor: event.siteColor || '#6B7280' }}
+                      title={event.site}
+                    ></span>
+                    <span className="text-xs">{event.siteFlag || ''}</span>
+                  </div>
                 )}
               </div>
               <p className="text-sm text-gray-600">
@@ -281,46 +323,24 @@ const MyEventsTab = ({
                   if (typeof showError === 'function') {
                     showError(t('events.error'), t('events.loginToVote'));
                   } else {
-                    console.error(t('events.loginToVote'));
+                    console.log(t('events.loginToVote'));
                   }
                 }
               }}
             >
-              👍 {t('proposals.vote')}
+              👍 {t('events.vote')}
             </button>
           </div>
           
-          {!isProposal && (
-            <button 
-              className={`px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
-                event.status === 'confirmed' || event.status === 'open' 
-                  ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                  : event.status === 'full' 
-                    ? 'bg-gray-300 text-gray-700 cursor-not-allowed' 
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-              onClick={() => {
-                setSelectedEvent(event);
-                setShowEventDetails(true);
-              }}
-              disabled={event.status === 'full'}
-            >
-              {event.status === 'confirmed' || event.status === 'open' ? t('events.details') : 
-               event.status === 'full' ? t('events.full') : t('events.see')}
-            </button>
-          )}
-          
-          {isProposal && (
-            <button 
-              className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
-              onClick={() => {
-                setSelectedEvent(event);
-                setShowEventDetails(true);
-              }}
-            >
-              {t('proposals.seeProposal')}
-            </button>
-          )}
+          <button 
+            className="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+            onClick={() => {
+              setSelectedEvent(event);
+              setShowEventDetails(true);
+            }}
+          >
+            {t('events.details')}
+          </button>
         </div>
       </div>
     </div>
@@ -344,8 +364,7 @@ const MyEventsTab = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder={t('myEvents.search')}
-              autoComplete="off"
+              placeholder={t('events.search')}
             />
           </div>
           
@@ -362,6 +381,19 @@ const MyEventsTab = ({
             <option value="social">{t('events.categories.social')}</option>
             <option value="outdoor">{t('events.categories.outdoor')}</option>
             <option value="workshop">{t('events.categories.workshop')}</option>
+          </select>
+          
+          {/* Site Filter */}
+          <select
+            value={siteFilter}
+            onChange={(e) => setSiteFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[150px]"
+          >
+            <option value="all">{t('events.allSites')}</option>
+            <option value="France">🇫🇷 France</option>
+            <option value="Spain">🇪🇸 Spain</option>
+            <option value="Portugal">🇵🇹 Portugal</option>
+            <option value="United Kingdom">🇬🇧 United Kingdom</option>
           </select>
           
           {/* Date Range Filter */}
@@ -446,6 +478,9 @@ const MyEventsTab = ({
                       {t('events.status')}
                     </th>
                     <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      {t('events.site')}
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       {t('events.actions')}
                     </th>
                   </tr>
@@ -456,7 +491,14 @@ const MyEventsTab = ({
                       <tr key={event.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm font-medium text-gray-900">{event.title}</div>
-                          <div className="text-sm text-gray-500">{event.category}</div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm text-gray-500">{event.category}</span>
+                            {event.isRegistered && (
+                              <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full font-medium">
+                                {t('events.alreadyRegistered')}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {new Date(event.date).toLocaleDateString()}
@@ -488,22 +530,28 @@ const MyEventsTab = ({
                             {t(`status.${event.status}`)}
                           </span>
                         </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          <div className="flex items-center">
+                            <span className="mr-2">{event.siteFlag}</span>
+                            <span>{event.site}</span>
+                          </div>
+                        </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                           <button
                             onClick={() => {
-                              setSelectedEvent(event);
-                              setShowEventDetails(true);
+                              openEventDetails(event);
                             }}
                             className="text-blue-600 hover:text-blue-900"
+                            disabled={loadingEventDetails}
                           >
-                            {t('events.details')}
+                            {loadingEventDetails ? t('common.loading') : t('events.details')}
                           </button>
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="7" className="px-6 py-4 text-center text-sm text-gray-500">
+                      <td colSpan="8" className="px-6 py-4 text-center text-sm text-gray-500">
                         {t('myEvents.noEvents')}
                       </td>
                     </tr>

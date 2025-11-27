@@ -1,6 +1,6 @@
 {
   "name": "eventhub-backend",
-  "version": "2.7.2",
+  "version": "2.7.3",
   "description": "Backend for EventHub application",
   "main": "server.js",
   "scripts": {

@@ -32,7 +32,7 @@ const defineRoutes = () => {
   router.put('/:id/read', authenticateToken, async (req, res) => {
     try {
       const { id } = req.params;
-      const updateNotificationQuery = 'UPDATE notifications SET read = 1 WHERE id = $1 AND userId = $2';
+      const updateNotificationQuery = 'UPDATE notifications SET read = true WHERE id = $1 AND userId = $2';
       const result = await client.query(updateNotificationQuery, [id, req.user.userId]);
       
       if (result.rowCount === 0) {
@@ -45,11 +45,11 @@ const defineRoutes = () => {
       res.status(500).json({ error: 'Internal server error' });
     }
   });
-
+  
   // Mark all notifications as read
   router.put('/read-all', authenticateToken, async (req, res) => {
     try {
-      const updateAllNotificationsQuery = 'UPDATE notifications SET read = 1 WHERE userId = $1';
+      const updateAllNotificationsQuery = 'UPDATE notifications SET read = true WHERE userId = $1';
       await client.query(updateAllNotificationsQuery, [req.user.userId]);
       
       res.json({ message: 'All notifications marked as read' });
@@ -63,7 +63,7 @@ const defineRoutes = () => {
   router.put('/:id/unread', authenticateToken, async (req, res) => {
     try {
       const { id } = req.params;
-      const updateNotificationQuery = 'UPDATE notifications SET read = 0 WHERE id = $1 AND userId = $2 RETURNING *';
+      const updateNotificationQuery = 'UPDATE notifications SET read = false WHERE id = $1 AND userId = $2 RETURNING *';
       const result = await client.query(updateNotificationQuery, [id, req.user.userId]);
       
       if (result.rowCount === 0) {
@@ -148,8 +148,8 @@ const defineRoutes = () => {
     try {
       const { userId, title, message, type } = req.body;
       
-      // Only allow users to create notifications for themselves (or admins)
-      if (userId !== req.user.userId && req.user.role !== 'admin') {
+      // Only allow users to create notifications for themselves (or admins/super-admins)
+      if (userId !== req.user.userId && req.user.role !== 'admin' && req.user.role !== 'super-admin') {
         return res.status(403).json({ error: 'Forbidden: Cannot create notification for another user' });
       }
       

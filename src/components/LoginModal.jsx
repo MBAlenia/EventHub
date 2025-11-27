@@ -42,8 +42,8 @@ const LoginModal = ({ onClose, onLoginSuccess, onLoginError }) => {
       // In a real implementation, this would redirect to the SSO provider
       // For now, we'll simulate a successful login
       const response = await authAPI.ssoLogin({
-        provider: 'windows',
-        token: 'sso_token_example'
+        provider: process.env.REACT_APP_SSO_PROVIDER || 'windows',
+        token: process.env.REACT_APP_SSO_TOKEN || 'sso_token_example'
       });
       
       // Store token and user data
@@ -92,7 +92,7 @@ const LoginModal = ({ onClose, onLoginSuccess, onLoginError }) => {
                   value={loginForm.email}
                   onChange={(e) => setLoginForm({...loginForm, email: e.target.value})}
                   className="w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="votre@email.com"
+                  placeholder={t('login.emailPlaceholder')}
                   required
                 />
               </div>
@@ -112,7 +112,7 @@ const LoginModal = ({ onClose, onLoginSuccess, onLoginError }) => {
                   value={loginForm.password}
                   onChange={(e) => setLoginForm({...loginForm, password: e.target.value})}
                   className="w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
-                  placeholder="••••••••"
+                  placeholder={t('login.passwordPlaceholder')}
                   required
                 />
               </div>

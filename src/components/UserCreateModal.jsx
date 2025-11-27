@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { XIcon } from './Icons';
 import { formatDateForInput } from '../utils/dateUtils';
 import { useTranslation } from '../translations/TranslationContext';
 
 const UserCreateModal = ({ onClose, onCreate, onError }) => {
   const { t } = useTranslation();
+  const [sites, setSites] = useState([]);
+  const [loadingSites, setLoadingSites] = useState(true);
+  
   const [userData, setUserData] = useState({
     name: '',
     email: '',
@@ -15,12 +18,37 @@ const UserCreateModal = ({ onClose, onCreate, onError }) => {
     phone: '',
     joinDate: formatDateForInput(new Date()), // Today's date by default
     location: '',
+    site: '', // Add site field
     budgetPreference: '',
     profileVisibility: 'public',
     contactSharing: false,
     participationHistory: false,
     twoFactorEnabled: false
   });
+
+  // Fetch all sites when component mounts
+  useEffect(() => {
+    const fetchSites = async () => {
+      try {
+        const response = await fetch('/api/users/sites', {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        });
+        
+        if (response.ok) {
+          const sitesData = await response.json();
+          setSites(sitesData);
+        }
+      } catch (error) {
+        console.error('Error fetching sites:', error);
+      } finally {
+        setLoadingSites(false);
+      }
+    };
+
+    fetchSites();
+  }, []);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -181,6 +209,28 @@ const UserCreateModal = ({ onClose, onCreate, onError }) => {
                   onChange={handleChange}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.site')}</label>
+                {loadingSites ? (
+                  <div className="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                    {t('common.loading')}
+                  </div>
+                ) : (
+                  <select
+                    name="site"
+                    value={userData.site}
+                    onChange={handleChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    id="create-user-site"
+                  >
+                    <option value="">{t('common.select')}</option>
+                    {sites.map((site, index) => (
+                      <option key={index} value={site}>{site}</option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>

@@ -4,7 +4,7 @@ import UserEditModal from './UserEditModal';
 import UserCreateModal from './UserCreateModal';
 import { useTranslation } from '../translations/TranslationContext';
 
-const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDeleteMember, onCreateMember, onError }) => {
+const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDeleteMember, onCreateMember, onError, currentUser }) => {
   const { t } = useTranslation();
   const [selectedMembers, setSelectedMembers] = useState([]);
   const [editingMember, setEditingMember] = useState(null);
@@ -142,7 +142,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {filteredMembers.map(member => (
-              <tr key={member.id} className="hover:bg-gray-50">
+              <tr key={member.id} className={`hover:bg-gray-50 ${(member.role === 'super-admin') ? 'opacity-70' : ''}`}>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <input
                     type="checkbox"
@@ -163,8 +163,13 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                    {t(`members.roles.${member.role}`)}
+                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                    member.role === 'super-admin' ? 'bg-purple-100 text-purple-800' :
+                    member.role === 'admin' ? 'bg-red-100 text-red-800' :
+                    member.role === 'organizer' ? 'bg-yellow-100 text-yellow-800' :
+                    'bg-blue-100 text-blue-800'
+                  }`}>
+                    {t(`members.roles.${member.role === 'super-admin' ? 'superAdmin' : member.role}`)}
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -179,7 +184,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {member.lastActivity ? new Date(member.lastActivity).toLocaleDateString(t('members.locale')) : 'N/A'}
+                  {member.lastActivity ? new Date(member.lastActivity).toLocaleDateString(t('members.locale')) : t('members.never')}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <button 
@@ -239,6 +244,7 @@ const MembersTab = ({ members, searchQuery, setSearchQuery, onUpdateMember, onDe
       {editingMember && (
         <UserEditModal
           user={editingMember}
+          currentUser={currentUser}
           onClose={() => setEditingMember(null)}
           onSave={handleSaveMember}
         />

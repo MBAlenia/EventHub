@@ -217,6 +217,10 @@ const EditEventModal = ({ event, onClose, onSave, showError }) => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                   disabled={isSubmitting}
                 >
+                  <option value="training">{t('categories.training')}</option>
+                  <option value="eventParty">{t('categories.eventParty')}</option>
+                  <option value="seminar">{t('categories.seminar')}</option>
+                  <option value="salon">{t('categories.salon')}</option>
                   <option value="professional">{t('categories.professional')}</option>
                   <option value="recreation">{t('categories.recreation')}</option>
                   <option value="transport">{t('categories.transport')}</option>

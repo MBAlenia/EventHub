@@ -17,7 +17,8 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
     profileVisibility: 'public',
     contactSharing: false,
     participationHistory: false,
-    language: 'en'
+    language: 'en',
+    site: ''
   });
   
   const [errors, setErrors] = useState({});
@@ -38,7 +39,8 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
         profileVisibility: user.profileVisibility || 'public',
         contactSharing: user.contactSharing || false,
         participationHistory: user.participationHistory || false,
-        language: user.language || 'en'
+        language: user.language || 'en',
+        site: user.site || ''
       });
     }
   }, [user]);
@@ -217,6 +219,26 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                       />
                     </div>
                   </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('profileEdit.site')}</label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <MapPinIcon className="h-5 w-5 text-gray-400" />
+                      </div>
+                      <input
+                        type="text"
+                        name="site"
+                        value={formData.site}
+                        onChange={handleChange}
+                        className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        disabled={saving}
+                        id="profile-site"
+                        placeholder={t('profileEdit.site')}
+                        autoComplete="organization"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
               
@@ -296,9 +318,9 @@ const ProfileEditModal = ({ user, onClose, onSave }) => {
                       id="profile-visibility"
                       aria-label={t('profileEdit.visibility')}
                     >
-                      <option value="public">{t('profile.public')}</option>
-                      <option value="members">{t('profile.members')}</option>
-                      <option value="private">{t('profile.private')}</option>
+                      <option value="public">{t('profileEdit.public')}</option>
+                      <option value="members">{t('profileEdit.membersOnly')}</option>
+                      <option value="private">{t('profileEdit.private')}</option>
                     </select>
                   </div>
                   

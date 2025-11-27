@@ -56,7 +56,7 @@ const Header = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">
-              E
+              {t('header.title').charAt(0)}
             </div>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">{t('header.title')}</h1>
@@ -75,6 +75,18 @@ const Header = ({
               </button>
             ) : (
               <>
+                {/* Display user's sites with flag icons */}
+                {currentUser.sites && currentUser.sites.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    {currentUser.sites.map((siteObj, index) => (
+                      <div key={index} className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded-full">
+                        <span className="text-xs">{siteObj.site_flag || ''}</span>
+                        <span className="text-xs font-medium">{siteObj.site || siteObj}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                
                 <button 
                   onClick={handleNotificationClick}
                   className="relative p-2 hover:bg-gray-100 rounded-lg transition-colors"
@@ -99,6 +111,17 @@ const Header = ({
                       <div className="px-4 py-2 border-b border-gray-100">
                         <p className="font-medium">{currentUser?.name}</p>
                         <p className="text-sm text-gray-600">{currentUser?.email}</p>
+                        {/* Display user's sites in the profile menu */}
+                        {currentUser.sites && currentUser.sites.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {currentUser.sites.map((siteObj, index) => (
+                              <div key={index} className="flex items-center gap-1 bg-gray-100 px-2 py-1 rounded-full">
+                                <span className="text-xs">{siteObj.site_flag || ''}</span>
+                                <span className="text-xs">{siteObj.site || siteObj}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <button 
                         onClick={(e) => {

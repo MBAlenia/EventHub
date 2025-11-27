@@ -76,13 +76,23 @@ router.post('/sso-login', async (req, res) => {
       user = result.rows[0];
     }
     
-    // Generate JWT token
-    const token = jwt.sign({ userId: user.id, email: user.email, role: user.role }, SECRET_KEY, { expiresIn: '24h' });
+    // Get user's sites
+    const userSitesQuery = 'SELECT site, site_color, site_flag, is_primary FROM user_sites WHERE user_id = $1';
+    const sitesResult = await client.query(userSitesQuery, [user.id]);
+    const sites = sitesResult.rows;
+    
+    // Generate JWT token with user sites information
+    const token = jwt.sign({ 
+      userId: user.id, 
+      email: user.email, 
+      role: user.role,
+      sites: sites.map(s => s.site)
+    }, SECRET_KEY, { expiresIn: '24h' });
     
     // Remove password from user object
     const { password: _, ...userWithoutPassword } = user;
     
-    res.json({ token, user: userWithoutPassword });
+    res.json({ token, user: { ...userWithoutPassword, sites } });
   } catch (err) {
     console.error('SSO Login error:', err);
     res.status(500).json({ error: 'Internal server error during SSO authentication' });
@@ -92,7 +102,7 @@ router.post('/sso-login', async (req, res) => {
 // Register a new user
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password, role = 'member' } = req.body;
+    const { name, email, password, role = 'member', site, sites = [] } = req.body;
     
     // Check if user already exists
     const checkUserQuery = 'SELECT * FROM users WHERE email = $1';
@@ -105,19 +115,64 @@ router.post('/register', async (req, res) => {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
     
-    // Insert new user
+    // Insert new user with site field
     const insertUserQuery = `
-      INSERT INTO users (name, email, password, role, language)
-      VALUES ($1, $2, $3, $4, $5)
-      RETURNING id, name, email, role, language
+      INSERT INTO users (name, email, password, role, site, language)
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING id, name, email, role, site, language
     `;
-    const insertResult = await client.query(insertUserQuery, [name, email, hashedPassword, role, 'en']);
+    const insertResult = await client.query(insertUserQuery, [name, email, hashedPassword, role, site, 'en']);
     const user = insertResult.rows[0];
     
-    // Generate JWT token
-    const token = jwt.sign({ userId: user.id, email: user.email, role: user.role }, SECRET_KEY, { expiresIn: '24h' });
+    // Insert user sites if provided
+    if (sites && Array.isArray(sites) && sites.length > 0) {
+      for (let i = 0; i < sites.length; i++) {
+        const site = sites[i];
+        // Set default color and flag based on site
+        let siteColor = '#000000';
+        let siteFlag = '🏳️';
+        
+        switch (site) {
+          case 'France':
+            siteColor = '#0055A4';
+            siteFlag = '🇫🇷';
+            break;
+          case 'Spain':
+            siteColor = '#AA151B';
+            siteFlag = '🇪🇸';
+            break;
+          case 'Portugal':
+            siteColor = '#FF0000';
+            siteFlag = '🇵🇹';
+            break;
+          case 'United Kingdom':
+            siteColor = '#00247D';
+            siteFlag = '🇬🇧';
+            break;
+        }
+        
+        const insertSiteQuery = `
+          INSERT INTO user_sites (user_id, site, site_color, site_flag, is_primary)
+          VALUES ($1, $2, $3, $4, $5)
+        `;
+        await client.query(insertSiteQuery, [user.id, site, siteColor, siteFlag, i === 0]);
+      }
+    }
     
-    res.status(201).json({ token, user });
+    // Get user's sites
+    const userSitesQuery = 'SELECT site, site_color, site_flag, is_primary FROM user_sites WHERE user_id = $1';
+    const sitesResult = await client.query(userSitesQuery, [user.id]);
+    const userSites = sitesResult.rows;
+    
+    // Generate JWT token
+    const token = jwt.sign({ 
+      userId: user.id, 
+      email: user.email, 
+      role: user.role,
+      sites: userSites.map(s => s.site)
+    }, SECRET_KEY, { expiresIn: '24h' });
+    
+    res.status(201).json({ token, user: { ...user, sites: userSites } });
   } catch (err) {
     console.error('Registration error:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -145,13 +200,23 @@ router.post('/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
     
+    // Get user's sites
+    const userSitesQuery = 'SELECT site, site_color, site_flag, is_primary FROM user_sites WHERE user_id = $1';
+    const sitesResult = await client.query(userSitesQuery, [user.id]);
+    const sites = sitesResult.rows;
+    
     // Generate JWT token
-    const token = jwt.sign({ userId: user.id, email: user.email, role: user.role }, SECRET_KEY, { expiresIn: '24h' });
+    const token = jwt.sign({ 
+      userId: user.id, 
+      email: user.email, 
+      role: user.role,
+      sites: sites.map(s => s.site)
+    }, SECRET_KEY, { expiresIn: '24h' });
     
     // Remove password from user object
     const { password: _, ...userWithoutPassword } = user;
     
-    res.json({ token, user: userWithoutPassword });
+    res.json({ token, user: { ...userWithoutPassword, sites } });
   } catch (err) {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -161,14 +226,19 @@ router.post('/login', async (req, res) => {
 // Get current user
 router.get('/user', authenticateToken, async (req, res) => {
   try {
-    const findUserQuery = 'SELECT id, name, email, role, department, position, phone, joindate, location, interests, budgetpreference, availability, dietaryrestrictions, mobility, profilevisibility, contactsharing, participationhistory, twofactorenabled, sociallogins, language, "lastactivity", "status", createdat, updatedat FROM users WHERE id = $1';
+    const findUserQuery = 'SELECT id, name, email, role, department, position, phone, joindate, location, site, interests, budgetpreference, availability, dietaryrestrictions, mobility, profilevisibility, contactsharing, participationhistory, twofactorenabled, sociallogins, language, "lastactivity", "status", createdat, updatedat FROM users WHERE id = $1';
     const result = await client.query(findUserQuery, [req.user.userId]);
     
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'User not found' });
     }
     
-    res.json(result.rows[0]);
+    // Get user's sites
+    const userSitesQuery = 'SELECT site, site_color, site_flag, is_primary FROM user_sites WHERE user_id = $1';
+    const sitesResult = await client.query(userSitesQuery, [req.user.userId]);
+    const sites = sitesResult.rows;
+    
+    res.json({ ...result.rows[0], sites });
   } catch (err) {
     console.error('Get user error:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -179,20 +249,20 @@ router.get('/user', authenticateToken, async (req, res) => {
 router.put('/user', authenticateToken, async (req, res) => {
   try {
     const {
-      name, email, department, position, phone, joinDate, location,
+      name, email, department, position, phone, joinDate, location, site,
       interests, budgetPreference, availability, dietaryRestrictions,
       mobility, profileVisibility, contactSharing, participationHistory,
-      twoFactorEnabled, socialLogins, language
+      twoFactorEnabled, socialLogins, language, sites
     } = req.body;
     
     const updateUserQuery = `
       UPDATE users SET
         name = $1, email = $2, department = $3, position = $4, phone = $5,
-        joindate = $6, location = $7, interests = $8, budgetpreference = $9,
-        availability = $10, dietaryrestrictions = $11, mobility = $12,
-        profilevisibility = $13, contactsharing = $14, participationhistory = $15,
-        twofactorenabled = $16, sociallogins = $17, language = $18, lastactivity = $19, status = $20, updatedat = $21
-      WHERE id = $22
+        joindate = $6, location = $7, site = $8, interests = $9, budgetpreference = $10,
+        availability = $11, dietaryrestrictions = $12, mobility = $13,
+        profilevisibility = $14, contactsharing = $15, participationhistory = $16,
+        twofactorenabled = $17, sociallogins = $18, language = $19, lastactivity = $20, status = $21, updatedat = $22
+      WHERE id = $23
       RETURNING *
     `;
     
@@ -217,7 +287,7 @@ router.put('/user', authenticateToken, async (req, res) => {
     }
     
     const values = [
-      name, email, department, position, phone, joinDateValue, location,
+      name, email, department, position, phone, joinDateValue, location, site,
       JSON.stringify(interests), budgetPreferenceValue, JSON.stringify(availability),
       JSON.stringify(dietaryRestrictions), JSON.stringify(mobility), profileVisibility,
       contactSharingValue, participationHistoryValue, twoFactorEnabledValue,
@@ -230,7 +300,51 @@ router.put('/user', authenticateToken, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
     
-    res.json(result.rows[0]);
+    // Update user sites if provided
+    if (sites && Array.isArray(sites)) {
+      // Delete existing sites
+      await client.query('DELETE FROM user_sites WHERE user_id = $1', [req.user.userId]);
+      
+      // Insert new sites
+      for (let i = 0; i < sites.length; i++) {
+        const site = sites[i];
+        // Set default color and flag based on site
+        let siteColor = '#000000';
+        let siteFlag = '🏳️';
+        
+        switch (site) {
+          case 'France':
+            siteColor = '#0055A4';
+            siteFlag = '🇫🇷';
+            break;
+          case 'Spain':
+            siteColor = '#AA151B';
+            siteFlag = '🇪🇸';
+            break;
+          case 'Portugal':
+            siteColor = '#FF0000';
+            siteFlag = '🇵🇹';
+            break;
+          case 'United Kingdom':
+            siteColor = '#00247D';
+            siteFlag = '🇬🇧';
+            break;
+        }
+        
+        const insertSiteQuery = `
+          INSERT INTO user_sites (user_id, site, site_color, site_flag, is_primary)
+          VALUES ($1, $2, $3, $4, $5)
+        `;
+        await client.query(insertSiteQuery, [req.user.userId, site, siteColor, siteFlag, i === 0]);
+      }
+    }
+    
+    // Get updated user sites
+    const userSitesQuery = 'SELECT site, site_color, site_flag, is_primary FROM user_sites WHERE user_id = $1';
+    const sitesResult = await client.query(userSitesQuery, [req.user.userId]);
+    const userSites = sitesResult.rows;
+    
+    res.json({ ...result.rows[0], sites: userSites });
   } catch (err) {
     console.error('Update user error:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -283,6 +397,12 @@ router.put('/change-password', authenticateToken, async (req, res) => {
 
 // Middleware to authenticate JWT token
 function authenticateToken(req, res, next) {
+  // Check if client is defined
+  if (!client) {
+    console.error('Database client is not initialized');
+    return res.status(500).json({ error: 'Internal server error - database not available' });
+  }
+  
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
   
@@ -318,6 +438,7 @@ function authenticateToken(req, res, next) {
       await client.query(updateLastActivityQuery, [new Date(), user.userId]);
     } catch (updateErr) {
       console.error('Error checking user status or updating last activity:', updateErr);
+      // Don't fail the request if we can't update last activity
     }
     
     next();

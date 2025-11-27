@@ -362,8 +362,10 @@ export const analyticsAPI = {
   },
   
   // Get detailed analytics data for advanced visualization
-  getDetailedAnalytics: async () => {
-    return apiRequest('/analytics/detailed');
+  getDetailedAnalytics: async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    const url = queryString ? `/analytics/detailed?${queryString}` : '/analytics/detailed';
+    return apiRequest(url);
   },
   
   // Generate custom report
@@ -375,8 +377,21 @@ export const analyticsAPI = {
   },
   
   // Export data as CSV
-  exportCSV: async (dataType) => {
-    return apiRequest(`/analytics/export/csv?dataType=${dataType}`);
+  exportCSV: async (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    const url = queryString ? `/analytics/export/csv?${queryString}` : '/analytics/export/csv';
+    
+    const response = await fetch(`${API_BASE_URL}${url}`, {
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`
+      }
+    });
+    
+    if (!response.ok) {
+      throw new Error(`API request failed with status ${response.status}`);
+    }
+    
+    return await response.blob();
   },
 };
 
@@ -478,9 +493,11 @@ export const adminAPI = {
   },
   
   // Get system statistics
-  getSystemStats: async () => {
+  getSystemStats: async (params = {}) => {
     try {
-      return await apiRequest('/settings/stats');
+      const queryString = new URLSearchParams(params).toString();
+      const url = queryString ? `/settings/stats?${queryString}` : '/settings/stats';
+      return await apiRequest(url);
     } catch (error) {
       console.error('API request failed:', error.message);
       throw new Error('Internal server error');
